@@ -11,6 +11,21 @@ jobs:
     name: Backend Lint, Test & Quality
     runs-on: ubuntu-latest
 
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: kultura
+          POSTGRES_PASSWORD: kultura
+          POSTGRES_DB: kultura
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -38,10 +53,18 @@ jobs:
         env:
           ADMIN_ID: omchoksi99@gmail.com
           ADMIN_PASS: ucantrustme
-          DATABASE_URL: sqlite+aiosqlite:///./test_ci.db
+          DATABASE_URL: postgresql+asyncpg://kultura:kultura@127.0.0.1:5432/kultura
         run: |
           PYTHONPATH=server uvicorn main:app --app-dir server --port 8000 &
-          sleep 3
+          for i in {1..30}; do
+            STATUS=$(curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:8000/api/providers || true)
+            if [ "$STATUS" = "401" ] || [ "$STATUS" = "200" ]; then
+              echo "Gateway is ready! (HTTP $STATUS)"
+              break
+            fi
+            echo "Waiting for gateway to start... (status: $STATUS)"
+            sleep 1
+          done
           python server/scripts/test_observability_qa.py
 
   frontend-build:
