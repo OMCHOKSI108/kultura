@@ -26,5 +26,7 @@ automation/recordings/
 __pycache__/
 *.pyc
 *.db
-models/
-bin/
+
+# Root weight directories (do NOT ignore server/models)
+/models/
+/bin/
