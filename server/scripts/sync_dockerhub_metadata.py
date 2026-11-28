@@ -198,9 +198,25 @@ KULTURA_README = f"""<p align="center">
   <img src="{ARCH_URL}" alt="Kultura System Architecture Diagram" width="100%" />
 </p>
 
-### One-Command Quick Start
+### Quick Start Options
 
-Organizations can launch the complete Kultura stack using Docker Compose without needing to build from source:
+#### Option A: Standalone Single Container (`docker run`)
+Run the all-in-one standalone container directly on any machine with NVIDIA GPU:
+
+```bash
+docker run -d \\
+  --name kultura \\
+  --gpus all \\
+  -p 3000:3000 \\
+  -p 8000:8000 \\
+  -v kultura_models:/models \\
+  omchoksi/kultura:latest
+```
+
+Open **`http://localhost:3000`** in your browser.
+
+#### Option B: Multi-Container Architecture (`docker compose`)
+For organizations deploying with isolated microservice boundaries:
 
 ```bash
 # 1. Download official docker-compose.yml
@@ -209,8 +225,6 @@ curl -sSL https://raw.githubusercontent.com/OMCHOKSI108/kultura/main/docker-comp
 # 2. Launch the stack
 docker compose up -d
 ```
-
-Open **`http://localhost:3000`** in your browser.
 
 ### Key Capabilities
 
