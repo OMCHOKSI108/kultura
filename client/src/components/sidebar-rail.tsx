@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useRef, useCallback, useEffect } from "react";
-import { Boxes, Users, User as UserIcon, Activity, Settings } from "lucide-react";
+import { Boxes, Users, User as UserIcon, Activity, Settings, Zap } from "lucide-react";
 import { PixelMLogoBox } from "./brand-logo";
 import type { ChatSession } from "@/types/chat";
 import { useAuth } from "@/context/auth-context";
@@ -72,8 +72,8 @@ interface SidebarRailProps {
   onNewChat: () => void;
   onOpenSession: (session: ChatSession) => void;
   onDeleteSession: (id: string) => void;
-  activeView?: "chat" | "hub" | "users" | "observability" | "settings";
-  onSelectView?: (view: "chat" | "hub" | "users" | "observability" | "settings") => void;
+  activeView?: "chat" | "hub" | "users" | "observability" | "settings" | "energy";
+  onSelectView?: (view: "chat" | "hub" | "users" | "observability" | "settings" | "energy") => void;
   activeDownloadsCount?: number;
 }
 
@@ -160,6 +160,18 @@ export function SidebarRail({
             <Activity className="w-4 h-4 text-emerald-400" />
           </RailBtn>
         )}
+
+        {/* Energy & Cost Ledger */}
+        <RailBtn
+          label="Energy & Cost Ledger"
+          active={activeView === "energy"}
+          onClick={() => {
+            onSelectView?.(activeView === "energy" ? "chat" : "energy");
+            setHistoryOpen(false);
+          }}
+        >
+          <Zap className="w-4 h-4 text-amber-400" />
+        </RailBtn>
 
         {/* Users & Access - Controlled by users:manage permission */}
         {can("users:manage") && (

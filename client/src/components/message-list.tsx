@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, useMemo } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { Globe, ChevronDown, ExternalLink } from "lucide-react";
+import { Globe, ChevronDown, ExternalLink, Zap, Info, X } from "lucide-react";
 import type { Message, WebSource } from "@/types/chat";
 import { ThinkingBlock } from "./thinking-block";
 import { ModelBrandIcon } from "./model-brand-icon";
@@ -249,6 +249,7 @@ function GeneratingIndicator({ createdAt }: { createdAt?: string }) {
 function StatsBar({ message, onDelete }: { message: Message; onDelete?: () => void }) {
   const [copied, setCopied] = useState(false);
   const [liveElapsed, setLiveElapsed] = useState("0.0s");
+  const [showEnergyInfo, setShowEnergyInfo] = useState(false);
 
   useEffect(() => {
     if (message.isStreaming && message.createdAt) {
@@ -274,58 +275,147 @@ function StatsBar({ message, onDelete }: { message: Message; onDelete?: () => vo
       .catch(() => {});
   }
 
+  const energyJoules = message.energyJ !== undefined ? message.energyJ : 0;
+  const costUsd = message.cost !== undefined ? message.cost : 0;
+  const isMeasured = message.energyMethod === "measured";
+
   return (
-    <div
-      className="flex items-center justify-between gap-4 mt-3 pt-2 text-[11px] font-mono text-gray-400"
-      style={{ borderTop: "1px solid #222225" }}
-    >
-      <div className="flex flex-wrap items-center gap-3">
-        {message.isStreaming && (
-          <span className="flex items-center gap-1.5 text-indigo-400">
-            <span className="w-1.5 h-1.5 rounded-full bg-indigo-500 animate-pulse"></span>
-            <span>streaming</span>
-          </span>
-        )}
+    <div className="relative mt-3">
+      {/* Popover: How is this calculated? */}
+      {showEnergyInfo && (
+        <div className="absolute bottom-full left-0 mb-2 w-80 p-3.5 rounded-xl bg-zinc-900 border border-zinc-700/80 shadow-2xl text-[11px] font-sans text-zinc-300 z-50 backdrop-blur-md">
+          <div className="flex items-center justify-between mb-2 pb-1.5 border-b border-zinc-800">
+            <span className="font-semibold text-zinc-100 flex items-center gap-1.5">
+              <Zap className="w-3.5 h-3.5 text-amber-400" /> How is this calculated?
+            </span>
+            <span
+              className={`px-1.5 py-0.5 rounded text-[9px] font-bold tracking-wider ${
+                isMeasured
+                  ? "bg-emerald-500/20 text-emerald-400 border border-emerald-500/30"
+                  : "bg-amber-500/20 text-amber-400 border border-amber-500/30"
+              }`}
+            >
+              {isMeasured ? "MEASURED" : "ESTIMATED"}
+            </span>
+          </div>
 
-        {message.tokPerSec !== undefined && message.tokPerSec > 0 && (
-          <span className="text-emerald-400 font-semibold">{message.tokPerSec} tok/s</span>
-        )}
+          <div className="space-y-2 text-xs leading-relaxed">
+            <div>
+              <p className="text-[10px] text-zinc-400 uppercase tracking-wider font-mono">Energy Equation</p>
+              <code className="block bg-zinc-950 px-2 py-1 rounded text-zinc-200 font-mono text-[10px] mt-0.5">
+                E = ∫ (P(t) - P_idle) dt [Joules]
+              </code>
+            </div>
 
-        {message.ttftMs !== undefined && message.ttftMs > 0 && (
-          <span className="text-gray-400">TTFT: {message.ttftMs}ms</span>
-        )}
+            <div>
+              <p className="text-[10px] text-zinc-400 uppercase tracking-wider font-mono">Cost Equation</p>
+              <code className="block bg-zinc-950 px-2 py-1 rounded text-zinc-200 font-mono text-[10px] mt-0.5">
+                Cost = (E / 3,600,000) × Tariff + Amortization
+              </code>
+            </div>
 
-        {message.thinkingTokens !== undefined && message.thinkingTokens > 0 && (
-          <span className="text-gray-400">Think: {message.thinkingTokens} tok</span>
-        )}
+            <div className="pt-1 grid grid-cols-2 gap-2 text-[11px] font-mono border-t border-zinc-800/80">
+              <div>
+                <span className="text-zinc-500">Tariff:</span>
+                <span className="text-zinc-200 ml-1">${message.tariff ?? 0.15}/kWh</span>
+              </div>
+              <div>
+                <span className="text-zinc-500">P_idle:</span>
+                <span className="text-zinc-200 ml-1">{message.idlePowerW ?? 25.0} W</span>
+              </div>
+              <div>
+                <span className="text-zinc-500">Idle Share:</span>
+                <span className="text-zinc-200 ml-1">{message.idleShareJ?.toFixed(2) ?? "0.00"} J</span>
+              </div>
+              <div>
+                <span className="text-zinc-500">Sensor:</span>
+                <span className="text-zinc-200 ml-1">{isMeasured ? "NVML 10Hz" : "TDP Model"}</span>
+              </div>
+            </div>
+          </div>
 
-        {message.tokenCount !== undefined && message.tokenCount > 0 && (
-          <span className="text-gray-300">Out: {message.tokenCount} tok</span>
-        )}
-
-        {message.isStreaming ? (
-          <span className="text-gray-400 font-medium">{liveElapsed}</span>
-        ) : (
-          message.responseTimeMs !== undefined &&
-          message.responseTimeMs > 0 && (
-            <span className="text-gray-400">{(message.responseTimeMs / 1000).toFixed(2)}s</span>
-          )
-        )}
-      </div>
-
-      <div className="flex items-center gap-1">
-        <button onClick={copy} title="Copy" className="p-1 rounded text-gray-500 hover:text-white transition-colors">
-          {copied ? <IcoCheck /> : <IcoCopy />}
-        </button>
-        {onDelete && (
           <button
-            onClick={onDelete}
-            title="Delete"
-            className="p-1 rounded text-gray-500 hover:text-red-400 transition-colors"
+            onClick={() => setShowEnergyInfo(false)}
+            className="absolute top-2 right-2 text-zinc-400 hover:text-white p-1"
           >
-            <IcoTrash />
+            <X className="w-3.5 h-3.5" />
           </button>
-        )}
+        </div>
+      )}
+
+      {/* Footer bar */}
+      <div
+        className="flex items-center justify-between gap-4 pt-2 text-[11px] font-mono text-gray-400"
+        style={{ borderTop: "1px solid #222225" }}
+      >
+        <div className="flex flex-wrap items-center gap-2.5">
+          {message.isStreaming && (
+            <span className="flex items-center gap-1.5 text-indigo-400">
+              <span className="w-1.5 h-1.5 rounded-full bg-indigo-500 animate-pulse"></span>
+              <span>streaming</span>
+            </span>
+          )}
+
+          {/* Energy & Cost Chip */}
+          {!message.isStreaming && (energyJoules > 0 || costUsd > 0) && (
+            <div className="flex items-center gap-1.5 px-2 py-0.5 rounded bg-zinc-900 border border-zinc-800 text-zinc-300">
+              <Zap className="w-3 h-3 text-amber-400 fill-amber-400/20" />
+              <span className="font-semibold text-zinc-200">{energyJoules.toFixed(1)} J</span>
+              <span className="text-zinc-600">·</span>
+              <span className="text-emerald-400">
+                ${costUsd < 0.0001 ? costUsd.toFixed(6) : costUsd.toFixed(4)}
+              </span>
+              <span className="text-zinc-600">·</span>
+              <button
+                onClick={() => setShowEnergyInfo((prev) => !prev)}
+                title="How is this calculated?"
+                className="hover:text-white text-zinc-400 transition-colors cursor-pointer"
+              >
+                <Info className="w-3 h-3" />
+              </button>
+            </div>
+          )}
+
+          {message.tokPerSec !== undefined && message.tokPerSec > 0 && (
+            <span className="text-emerald-400 font-semibold">{message.tokPerSec} tok/s</span>
+          )}
+
+          {message.ttftMs !== undefined && message.ttftMs > 0 && (
+            <span className="text-gray-400">TTFT: {message.ttftMs}ms</span>
+          )}
+
+          {message.thinkingTokens !== undefined && message.thinkingTokens > 0 && (
+            <span className="text-gray-400">Think: {message.thinkingTokens} tok</span>
+          )}
+
+          {message.tokenCount !== undefined && message.tokenCount > 0 && (
+            <span className="text-gray-300">Out: {message.tokenCount} tok</span>
+          )}
+
+          {message.isStreaming ? (
+            <span className="text-gray-400 font-medium">{liveElapsed}</span>
+          ) : (
+            message.responseTimeMs !== undefined &&
+            message.responseTimeMs > 0 && (
+              <span className="text-gray-400">{(message.responseTimeMs / 1000).toFixed(2)}s</span>
+            )
+          )}
+        </div>
+
+        <div className="flex items-center gap-1">
+          <button onClick={copy} title="Copy" className="p-1 rounded text-gray-500 hover:text-white transition-colors">
+            {copied ? <IcoCheck /> : <IcoCopy />}
+          </button>
+          {onDelete && (
+            <button
+              onClick={onDelete}
+              title="Delete"
+              className="p-1 rounded text-gray-500 hover:text-red-400 transition-colors"
+            >
+              <IcoTrash />
+            </button>
+          )}
+        </div>
       </div>
     </div>
   );

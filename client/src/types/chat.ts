@@ -53,6 +53,13 @@ export interface Message {
   ttftMs?: number;
   thinkingTokens?: number;
   outputTokens?: number;
+  energyJ?: number;
+  idleShareJ?: number;
+  cost?: number;
+  currency?: string;
+  energyMethod?: "measured" | "estimated";
+  tariff?: number;
+  idlePowerW?: number;
   model?: string;
   provider?: string;
   createdAt?: string;

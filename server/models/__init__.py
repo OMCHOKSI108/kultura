@@ -6,6 +6,8 @@ from models.db_models import (
     MessageModel,
     MessageMetricsModel,
     ProviderConfigModel,
+    UsageLedgerModel,
+    OverheadPoolModel,
 )
 
 __all__ = [
@@ -16,5 +18,8 @@ __all__ = [
     "MessageModel",
     "MessageMetricsModel",
     "ProviderConfigModel",
+    "UsageLedgerModel",
+    "OverheadPoolModel",
 ]
+
 

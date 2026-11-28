@@ -348,7 +348,19 @@ export function useChat({
                 updateMessages((prev) =>
                   prev.map((m) =>
                     m.id === assistantId
-                      ? { ...m, isThinking: false, isStreaming: false, isSearching: false }
+                      ? {
+                          ...m,
+                          isThinking: false,
+                          isStreaming: false,
+                          isSearching: false,
+                          energyJ: parsed.energy_j !== undefined ? parsed.energy_j : m.energyJ,
+                          idleShareJ: parsed.idle_share_j !== undefined ? parsed.idle_share_j : m.idleShareJ,
+                          cost: parsed.cost !== undefined ? parsed.cost : m.cost,
+                          currency: parsed.currency || m.currency || "USD",
+                          energyMethod: parsed.method || m.energyMethod,
+                          tariff: parsed.tariff !== undefined ? parsed.tariff : m.tariff,
+                          idlePowerW: parsed.idle_power_w !== undefined ? parsed.idle_power_w : m.idlePowerW,
+                        }
                       : m
                   )
                 );

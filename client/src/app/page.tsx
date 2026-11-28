@@ -11,6 +11,7 @@ import { ModelHubView } from "@/components/model-hub-view";
 import { UsersManagementView } from "@/components/users-management-view";
 import { ObservabilityView } from "@/components/observability-view";
 import { UserSettingsView } from "@/components/user-settings-view";
+import { EnergyCostView } from "@/components/energy-cost-view";
 import { AuthModal } from "@/components/auth-modal";
 import { AuthProvider, useAuth } from "@/context/auth-context";
 import { AuthorizationProvider, useAuthorization } from "@/context/authorization-context";
@@ -26,7 +27,7 @@ function HomeContent() {
   const [selectedProvider, setSelectedProvider] = useState("ollama");
   const [selectedModel, setSelectedModel] = useState("qwen3.5:4b");
   const [isModelReady, setIsModelReady] = useState(false);
-  const [activeView, setActiveView] = useState<"chat" | "hub" | "users" | "observability" | "settings">("chat");
+  const [activeView, setActiveView] = useState<"chat" | "hub" | "users" | "observability" | "settings" | "energy">("chat");
   const [hubPreselectedProvider, setHubPreselectedProvider] = useState("ollama");
   const [activeDownloadsCount, setActiveDownloadsCount] = useState(0);
   const [modelRefreshKey, setModelRefreshKey] = useState(0);
@@ -227,6 +228,8 @@ function HomeContent() {
           >
             <ObservabilityView onBackToChat={() => setActiveView("chat")} />
           </PermissionGate>
+        ) : activeView === "energy" ? (
+          <EnergyCostView onClose={() => setActiveView("chat")} />
         ) : activeView === "settings" ? (
           <UserSettingsView
             currentUser={user}

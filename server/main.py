@@ -15,8 +15,10 @@ from routers import (
     auth_router,
     observability_router,
     api_keys_router,
+    ledger_router,
 )
 from services.orchestrator import orchestrator
+from services.joule_meter import joule_meter
 
 logging.basicConfig(
     level=logging.INFO,
@@ -31,10 +33,14 @@ async def lifespan(app: FastAPI):
     logger.info("Starting Kultura AI Inference Gateway...")
     await init_db()
     orchestrator.start_idle_checker()
+    await joule_meter.start_sampling()
+    import asyncio
+    asyncio.create_task(joule_meter.calibrate_idle_power())
     yield
     # Shutdown
     logger.info("Shutting down Kultura AI Inference Gateway...")
     orchestrator.stop_idle_checker()
+    await joule_meter.stop_sampling()
 
 
 app = FastAPI(
@@ -57,11 +63,13 @@ app.add_middleware(
 app.include_router(auth_router)
 app.include_router(api_keys_router)
 app.include_router(observability_router)
+app.include_router(ledger_router)
 app.include_router(system_router)
 app.include_router(providers_router)
 app.include_router(sessions_router)
 app.include_router(chat_router)
 app.include_router(hub_router)
+
 
 
 
@@ -111,6 +119,30 @@ async def health():
         "app": settings.APP_NAME,
         "version": settings.VERSION,
     }
+
+
+@app.get("/metrics", tags=["observability"])
+async def prometheus_metrics():
+    """Prometheus exposition format for GPU power, energy, and costs."""
+    from fastapi.responses import PlainTextResponse
+    sample = joule_meter.read_power_sample()
+    pool = joule_meter.get_overhead_pool_summary()
+    lines = [
+        "# HELP kultura_gpu_power_watts Instantaneous GPU power draw in Watts",
+        "# TYPE kultura_gpu_power_watts gauge",
+        f'kultura_gpu_power_watts{{method="{sample.method}"}} {sample.power_w}',
+        "# HELP kultura_idle_overhead_joules_total Cumulative idle energy consumed in Joules",
+        "# TYPE kultura_idle_overhead_joules_total counter",
+        f'kultura_idle_overhead_joules_total {pool["idle_energy_j"]}',
+        "# HELP kultura_idle_overhead_cost_total Cumulative idle electricity cost in currency",
+        "# TYPE kultura_idle_overhead_cost_total counter",
+        f'kultura_idle_overhead_cost_total {pool["idle_cost"]}',
+        "# HELP kultura_gpu_idle_baseline_watts Calibrated idle power baseline in Watts",
+        "# TYPE kultura_gpu_idle_baseline_watts gauge",
+        f'kultura_gpu_idle_baseline_watts {pool["idle_power_w"]}',
+    ]
+    return PlainTextResponse("\n".join(lines) + "\n", media_type="text/plain; version=0.0.4")
+
 
 
 if __name__ == "__main__":

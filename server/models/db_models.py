@@ -135,3 +135,40 @@ class ProviderConfigModel(Base):
     is_enabled = Column(Boolean, default=True, nullable=False)
     auto_unload_minutes = Column(Integer, default=10, nullable=False)
     last_active_model = Column(String(128), nullable=True)
+
+
+class UsageLedgerModel(Base):
+    __tablename__ = "usage_ledger"
+
+    id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    request_id = Column(String(64), nullable=False, unique=True, index=True)
+    user_id = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
+    api_key_id = Column(String(36), nullable=True, index=True)
+    session_id = Column(String(36), nullable=True, index=True)
+    provider = Column(String(64), nullable=False)
+    model = Column(String(128), nullable=False)
+    prompt_tokens = Column(Integer, default=0, nullable=False)
+    completion_tokens = Column(Integer, default=0, nullable=False)
+    total_tokens = Column(Integer, default=0, nullable=False)
+    duration_ms = Column(Float, default=0.0, nullable=False)
+    energy_j = Column(Float, default=0.0, nullable=False)
+    idle_share_j = Column(Float, default=0.0, nullable=False)
+    cost = Column(Float, default=0.0, nullable=False)
+    tariff_snapshot = Column(Float, default=0.15, nullable=False)
+    method = Column(String(16), nullable=False)  # "measured" or "estimated"
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False, index=True)
+
+    user = relationship("UserModel", foreign_keys=[user_id])
+
+
+class OverheadPoolModel(Base):
+    __tablename__ = "overhead_pool"
+
+    id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    idle_energy_j = Column(Float, default=0.0, nullable=False)
+    idle_cost = Column(Float, default=0.0, nullable=False)
+    idle_hours = Column(Float, default=0.0, nullable=False)
+    last_calibrated_w = Column(Float, default=25.0, nullable=False)
+    calibration_method = Column(String(16), default="estimated", nullable=False)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+

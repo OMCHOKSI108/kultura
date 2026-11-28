@@ -27,19 +27,8 @@ from services.web_search import web_search_service
 from services.auth import hash_password, verify_password
 
 
-_SHARED_LOOP = None
+from conftest import run_async
 
-def get_shared_loop():
-    global _SHARED_LOOP
-    if _SHARED_LOOP is None or _SHARED_LOOP.is_closed():
-        _SHARED_LOOP = asyncio.new_event_loop()
-        asyncio.set_event_loop(_SHARED_LOOP)
-    return _SHARED_LOOP
-
-
-def run_async(coro):
-    """Run an async coroutine synchronously using the shared event loop."""
-    return get_shared_loop().run_until_complete(coro)
 
 
 def test_healthz_endpoint():

@@ -1,5 +1,6 @@
 import json
 import logging
+import time
 import uuid
 from typing import AsyncGenerator, List, Dict, Any, Optional
 from fastapi import APIRouter, HTTPException, Depends
@@ -17,9 +18,17 @@ from constants import (
     INTENT_CHAT,
 )
 from database import get_db, async_session_factory
-from models import SessionModel, MessageModel, MessageMetricsModel, UserModel, RequestTraceModel
+from models import (
+    SessionModel,
+    MessageModel,
+    MessageMetricsModel,
+    UserModel,
+    RequestTraceModel,
+    UsageLedgerModel,
+)
 from schemas.chat_schemas import ChatCompletionRequest
 from services.auth import get_current_user
+from services.joule_meter import joule_meter
 from services.orchestrator import orchestrator
 from services.providers import get_provider
 from services.stream_normalizer import StreamNormalizer, build_provider_payload
@@ -189,6 +198,9 @@ async def chat_completions(
     async def sse_event_stream() -> AsyncGenerator[str, None]:
         assistant_message_id = str(uuid.uuid4())
         trace_error: Optional[str] = None
+        req_start_time = time.time()
+        joule_meter.touch_request_start()
+
         try:
             # Emit searching status only if web search was actually triggered
             if search_triggered:
@@ -213,6 +225,9 @@ async def chat_completions(
             yield f"event: error\ndata: {json.dumps({'error': str(e)})}\n\n"
 
         finally:
+            req_end_time = time.time()
+            joule_meter.touch_request_end()
+
             try:
                 # Final metrics calculation
                 final_metrics = normalizer.get_metrics_snapshot()
@@ -224,9 +239,15 @@ async def chat_completions(
                 c_toks = final_metrics["completion_tokens"]
                 t_toks = final_metrics["thinking_tokens"]
                 tot_toks = p_toks + c_toks + t_toks
-                cost = (p_toks / 1000.0 * COST_PER_1K_PROMPT_TOKENS_USD) + (
-                    (c_toks + t_toks) / 1000.0 * COST_PER_1K_COMPLETION_TOKENS_USD
+
+                # High-frequency Joule Meter calculation & attribution
+                energy_calc = joule_meter.compute_request_energy(
+                    start_time=req_start_time,
+                    end_time=req_end_time,
+                    prompt_tokens=p_toks,
+                    completion_tokens=c_toks + t_toks,
                 )
+                cost = energy_calc["cost"]
 
                 intent = (
                     INTENT_SEARCH_GROUNDED
@@ -235,7 +256,7 @@ async def chat_completions(
                 )
                 trace_status = STATUS_ERROR if trace_error else STATUS_OK
 
-                # 6. Asynchronously persist assistant message, metadata, sources, metrics and trace to DB
+                # 6. Asynchronously persist assistant message, metadata, sources, metrics, trace and usage ledger to DB
                 full_ans = "".join(normalizer.full_content)
                 full_think = "".join(normalizer.full_thinking) if normalizer.full_thinking else None
 
@@ -288,12 +309,50 @@ async def chat_completions(
                         estimated_cost_usd=cost,
                     )
                     persist_db.add(trace_record)
+
+                    # Save usage ledger entry for Phase 1 accounting
+                    api_key_id = getattr(current_user, "_api_key_id", None)
+                    ledger_entry = UsageLedgerModel(
+                        id=str(uuid.uuid4()),
+                        request_id=trace_id,
+                        user_id=current_user.id,
+                        api_key_id=api_key_id,
+                        session_id=session_id,
+                        provider=request.provider,
+                        model=request.model,
+                        prompt_tokens=p_toks,
+                        completion_tokens=c_toks + t_toks,
+                        total_tokens=tot_toks,
+                        duration_ms=final_metrics["total_duration_ms"],
+                        energy_j=energy_calc["energy_j"],
+                        idle_share_j=energy_calc["idle_share_j"],
+                        cost=energy_calc["cost"],
+                        tariff_snapshot=energy_calc["tariff_snapshot"],
+                        method=energy_calc["method"],
+                    )
+                    persist_db.add(ledger_entry)
+
                     await persist_db.commit()
 
-                yield f"event: done\ndata: {json.dumps({'message_id': assistant_message_id, 'session_id': session_id, 'trace_id': trace_id})}\n\n"
+                done_payload = {
+                    "message_id": assistant_message_id,
+                    "session_id": session_id,
+                    "trace_id": trace_id,
+                    "energy_j": energy_calc["energy_j"],
+                    "idle_share_j": energy_calc["idle_share_j"],
+                    "cost": energy_calc["cost"],
+                    "currency": energy_calc["currency"],
+                    "method": energy_calc["method"],
+                    "tariff": energy_calc["tariff_snapshot"],
+                    "idle_power_w": energy_calc["idle_power_w"],
+                }
+                yield f"event: done\ndata: {json.dumps(done_payload)}\n\n"
             except Exception as fe:
                 logger.warning(f"Error in sse_event_stream finally block: {fe}")
                 yield f"event: done\ndata: {json.dumps({'message_id': assistant_message_id, 'session_id': session_id})}\n\n"
+
+    # Initial method estimate based on hardware availability
+    current_method = "measured" if joule_meter._has_hardware_sensor() else "estimated"
 
     return StreamingResponse(
         sse_event_stream(),
@@ -302,5 +361,6 @@ async def chat_completions(
             "Cache-Control": "no-cache",
             "Connection": "keep-alive",
             "X-Accel-Buffering": "no",
+            "X-Kultura-Method": current_method,
         },
     )

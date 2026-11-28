@@ -71,6 +71,7 @@ async def init_db() -> None:
     try:
         import uuid
         from sqlalchemy import text, select
+        import models  # Register all models with Base.metadata
         from services.auth import hash_password, verify_password
 
         async with primary_engine.begin() as conn:

@@ -54,6 +54,14 @@ class Settings(BaseSettings):
     AUTO_UNLOAD_MINUTES: int = int(os.getenv("AUTO_UNLOAD_MINUTES", "10"))
     GPU_TOTAL_VRAM_MB: int = int(os.getenv("GPU_TOTAL_VRAM_MB", "4096"))
 
+    # Phase 1: Joule Meter & Energy Economics
+    TARIFF_PER_KWH: float = float(os.getenv("TARIFF_PER_KWH", "0.15"))
+    CURRENCY: str = os.getenv("CURRENCY", "USD")
+    GPU_AMORT_PER_HOUR: float = float(os.getenv("GPU_AMORT_PER_HOUR", "0.0"))
+    IDLE_POWER_WATTS: float = float(os.getenv("IDLE_POWER_WATTS", "25.0"))
+    IDLE_CALIBRATION_SEC: int = int(os.getenv("IDLE_CALIBRATION_SEC", "60"))
+    POWER_SAMPLE_INTERVAL_SEC: float = float(os.getenv("POWER_SAMPLE_INTERVAL_SEC", "0.1"))
+
     # Web Search Providers
     SEARXNG_URL: str | None = os.getenv("SEARXNG_URL", None)
     TAVILY_API_KEY: str | None = os.getenv("TAVILY_API_KEY", None)
