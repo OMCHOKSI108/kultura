@@ -26,10 +26,16 @@ RUN npm run build
 # Stage 3: Production Runner
 FROM node:20.18.0-alpine3.20 AS runner
 
-LABEL org.opencontainers.image.title="Kultura Frontend" \
-      org.opencontainers.image.description="Next.js 16 Web UI for Kultura Local AI Inference" \
-      org.opencontainers.image.vendor="Kultura" \
-      org.opencontainers.image.licenses="Apache-2.0"
+LABEL org.opencontainers.image.title="Kultura Web UI" \
+      org.opencontainers.image.description="Next.js 16 Web UI for Kultura AI Gateway with Thinking Traces, Multi-Provider Switching, and Real-time Energy Telemetry" \
+      org.opencontainers.image.url="https://github.com/OMCHOKSI108/kultura" \
+      org.opencontainers.image.source="https://github.com/OMCHOKSI108/kultura" \
+      org.opencontainers.image.documentation="https://github.com/OMCHOKSI108/kultura/blob/main/README.md" \
+      org.opencontainers.image.version="0.2.0" \
+      org.opencontainers.image.vendor="Kultura AI" \
+      org.opencontainers.image.licenses="Apache-2.0" \
+      org.opencontainers.image.authors="Om Choksi <omchoksi99@gmail.com>" \
+      org.opencontainers.image.base.name="node:20.18.0-alpine3.20"
 
 WORKDIR /app
 
