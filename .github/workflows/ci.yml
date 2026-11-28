@@ -73,7 +73,7 @@ jobs:
       - name: Generate SBOM (CycloneDX)
         run: |
           pip install cyclonedx-bom
-          cyclonedx-bom -r -i server/requirements.txt -o sbom.json
+          python -m cyclonedx_py requirements server/requirements.txt -o sbom.json
           echo "SBOM successfully generated: sbom.json ($(wc -l < sbom.json) lines)"
 
       - name: Vulnerability Scan (pip-audit)
