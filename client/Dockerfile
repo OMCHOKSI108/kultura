@@ -1,14 +1,14 @@
 # ── Multi-Stage Next.js Production Dockerfile ──
 
 # Stage 1: Install dependencies
-FROM node:20-alpine AS deps
+FROM node:20.18.0-alpine3.20 AS deps
 RUN apk add --no-cache libc6-compat
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --legacy-peer-deps
 
 # Stage 2: Build the application
-FROM node:20-alpine AS builder
+FROM node:20.18.0-alpine3.20 AS builder
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
@@ -24,7 +24,13 @@ ENV NEXT_PUBLIC_CLIENT_URL=$NEXT_PUBLIC_CLIENT_URL
 RUN npm run build
 
 # Stage 3: Production Runner
-FROM node:20-alpine AS runner
+FROM node:20.18.0-alpine3.20 AS runner
+
+LABEL org.opencontainers.image.title="Kultura Frontend" \
+      org.opencontainers.image.description="Next.js 16 Web UI for Kultura Local AI Inference" \
+      org.opencontainers.image.vendor="Kultura" \
+      org.opencontainers.image.licenses="Apache-2.0"
+
 WORKDIR /app
 
 ENV NODE_ENV=production
@@ -40,5 +46,8 @@ COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
 
 USER nextjs
 EXPOSE 3000
+
+HEALTHCHECK --interval=20s --timeout=5s --start-period=5s --retries=3 \
+    CMD wget -qO- http://localhost:3000/ || exit 1
 
 CMD ["node", "server.js"]

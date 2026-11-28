@@ -186,6 +186,10 @@ class WebSearchService:
         Executes web search with a strict 6-second timeout.
         Returns top clean, filtered sources.
         """
+        if settings.KULTURA_OFFLINE:
+            logger.info("KULTURA_OFFLINE=true: outbound web search is completely disabled.")
+            return []
+
         cleaned = clean_query(query)
         if not cleaned:
             return []

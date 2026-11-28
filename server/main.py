@@ -65,6 +65,34 @@ app.include_router(hub_router)
 
 
 
+@app.get("/healthz", tags=["health"])
+async def healthz():
+    """Liveness probe: verifies the process is running."""
+    return {"status": "ok", "app": settings.APP_NAME, "version": settings.VERSION}
+
+
+@app.get("/readyz", tags=["health"])
+async def readyz():
+    """Readiness probe: verifies database connectivity and core subsystems."""
+    try:
+        from database import primary_engine
+        from sqlalchemy import text
+        from fastapi.responses import JSONResponse
+
+        async with primary_engine.connect() as conn:
+            await conn.execute(text("SELECT 1"))
+        return {
+            "status": "ready",
+            "database": "connected",
+            "offline_mode": settings.KULTURA_OFFLINE,
+            "environment": settings.ENVIRONMENT,
+        }
+    except Exception as e:
+        from fastapi.responses import JSONResponse
+        logger.error(f"Readiness check failed: {e}")
+        return JSONResponse(status_code=503, content={"status": "not_ready", "error": str(e)})
+
+
 @app.get("/")
 async def root():
     return {

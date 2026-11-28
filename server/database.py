@@ -28,6 +28,40 @@ async_session_factory = async_sessionmaker(
 )
 
 
+def validate_admin_password_policy(env: str, admin_pass: str) -> tuple[str, bool]:
+    """
+    Enforces password safety policy:
+    - In production mode, refuses to start with default, weak, or short (<12 chars) passwords.
+    - If password is empty in non-production, auto-generates a secure random password and marks must_change_password=True.
+    Returns: (password, is_generated)
+    """
+    import secrets
+
+    is_prod = env.lower() in ("production", "prod")
+    cleaned_pass = (admin_pass or "").strip()
+
+    if is_prod:
+        if not cleaned_pass or cleaned_pass in settings.INSECURE_PASSWORDS or len(cleaned_pass) < 12:
+            logger.critical("FATAL: Refusing to start in production mode with a default or weak admin password.")
+            raise RuntimeError(
+                "Refusing to start in production mode with a default or weak admin password! "
+                "Provide a strong ADMIN_PASS (minimum 12 characters) or run 'python server/scripts/admin_cli.py set-password'."
+            )
+        return cleaned_pass, False
+
+    # Non-production: if empty, generate a secure random password
+    if not cleaned_pass:
+        generated = secrets.token_urlsafe(16)
+        logger.warning("=" * 70)
+        logger.warning("🔑 [SECURITY] No ADMIN_PASS provided. Generated random Admin password:")
+        logger.warning(f"👉 Password: {generated}")
+        logger.warning("⚠️  Please change this password upon first login or via admin_cli.py.")
+        logger.warning("=" * 70)
+        return generated, True
+
+    return cleaned_pass, False
+
+
 async def init_db() -> None:
     """
     Initialize database tables with strict PostgreSQL requirement.
@@ -50,8 +84,15 @@ async def init_db() -> None:
             await conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS bio TEXT;"))
             await conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_url VARCHAR(512);"))
             await conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS designation VARCHAR(128);"))
+            await conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS must_change_password BOOLEAN DEFAULT FALSE;"))
 
-        # Seed or sync .env-configured Admin account
+        # Validate Admin password policy according to environment
+        active_admin_pass, is_generated = validate_admin_password_policy(
+            env=settings.ENVIRONMENT,
+            admin_pass=settings.ADMIN_PASS
+        )
+
+        # Seed or sync Admin account
         async with async_session_factory() as session:
             from models import UserModel, SessionModel
 
@@ -63,26 +104,28 @@ async def init_db() -> None:
             admin = res.scalar_one_or_none()
 
             if not admin:
-                logger.info(f"Seeding initial Admin account from .env: {admin_email}")
+                logger.info(f"Seeding initial Admin account: {admin_email}")
                 admin = UserModel(
                     id=str(uuid.uuid4()),
                     username=admin_username,
                     email=admin_email,
-                    hashed_password=hash_password(settings.ADMIN_PASS),
+                    hashed_password=hash_password(active_admin_pass),
                     role="admin",
                     is_active=True,
+                    must_change_password=is_generated,
                 )
                 session.add(admin)
                 await session.commit()
             else:
-                # Keep admin password in sync with .env if updated
                 updated = False
                 if admin.role != "admin":
                     admin.role = "admin"
                     updated = True
-                if not verify_password(settings.ADMIN_PASS, admin.hashed_password):
-                    logger.info("Syncing Admin password with .env ADMIN_PASS")
+                # Only sync password from config if explicitly provided in environment
+                if settings.ADMIN_PASS and not verify_password(settings.ADMIN_PASS, admin.hashed_password):
+                    logger.info("Syncing Admin password with configured ADMIN_PASS")
                     admin.hashed_password = hash_password(settings.ADMIN_PASS)
+                    admin.must_change_password = False
                     updated = True
                 if updated:
                     await session.commit()

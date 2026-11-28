@@ -27,6 +27,16 @@ def main():
     print("=" * 75, flush=True)
 
     with httpx.Client(base_url=API_BASE, timeout=15.0) as client:
+        # ── 0. Liveness & Readiness Probes ──
+        print("\n[STEP 0/9] Checking /healthz and /readyz probes...", flush=True)
+        healthz_res = client.get("/healthz")
+        assert healthz_res.status_code == 200, f"/healthz failed: {healthz_res.status_code}"
+        assert healthz_res.json().get("status") == "ok"
+        readyz_res = client.get("/readyz")
+        assert readyz_res.status_code == 200, f"/readyz failed: {readyz_res.status_code}"
+        assert readyz_res.json().get("status") == "ready"
+        print("  ✓ Health and readiness probes operational (200 OK)", flush=True)
+
         # ── 1. Strict Private Application Mode (Unauthenticated Requests) ──
         print("\n[STEP 1/9] Verifying Strict Private Mode & Anonymous Access Denial...", flush=True)
         # Without auth, requests must receive 401 Unauthorized

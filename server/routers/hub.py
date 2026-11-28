@@ -4,6 +4,7 @@ from typing import List, Optional
 from fastapi import APIRouter, HTTPException, Query, Depends
 from fastapi.responses import StreamingResponse
 
+from config import settings
 from models import UserModel
 from schemas.hub_schemas import (
     HubModelSearchItem,
@@ -28,6 +29,9 @@ async def search_hub_models(
     current_user: UserModel = Depends(get_current_user),
 ):
     """Search Hugging Face Hub for GGUF models with in-memory caching and exact repo lookup."""
+    if settings.KULTURA_OFFLINE:
+        logger.info("KULTURA_OFFLINE=true: outbound search disabled, returning empty list.")
+        return []
     return await hub_service.search_hf_models(q=q, category=category, sort=sort, limit=limit)
 
 
@@ -40,6 +44,11 @@ async def get_model_files(
     Fetch repository files, parse available .gguf quantizations,
     and compute VRAM fit against host hardware.
     """
+    if settings.KULTURA_OFFLINE:
+        raise HTTPException(
+            status_code=403,
+            detail="Offline mode active (KULTURA_OFFLINE=true): outbound Hugging Face requests are disabled."
+        )
     try:
         return await hub_service.get_model_files(repo_id)
     except Exception as e:
@@ -57,6 +66,11 @@ async def start_model_download(
     For Ollama: stream pulls directly into Ollama runtime.
     For llama.cpp, koboldcpp, lmstudio, jan: async streams .gguf to models directory with .part safety.
     """
+    if settings.KULTURA_OFFLINE:
+        raise HTTPException(
+            status_code=403,
+            detail="Offline mode active (KULTURA_OFFLINE=true): outbound model downloads are disabled."
+        )
     try:
         return await hub_service.start_download(
             repo_id=req.repo_id,

@@ -26,6 +26,7 @@ class UserModel(Base):
     bio = Column(Text, nullable=True)
     avatar_url = Column(String(512), nullable=True)
     designation = Column(String(128), nullable=True)
+    must_change_password = Column(Boolean, default=False, nullable=False)
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
 

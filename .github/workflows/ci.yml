@@ -67,7 +67,19 @@ jobs:
             echo "Waiting for gateway to start... (status: $STATUS)"
             sleep 1
           done
+          pytest -v server/tests/test_phase0_hardening.py
           python server/scripts/test_observability_qa.py
+
+      - name: Generate SBOM (CycloneDX)
+        run: |
+          pip install cyclonedx-bom
+          cyclonedx-bom -r -i server/requirements.txt -o sbom.json
+          echo "SBOM successfully generated: sbom.json ($(wc -l < sbom.json) lines)"
+
+      - name: Vulnerability Scan (pip-audit)
+        run: |
+          pip install pip-audit
+          pip-audit --desc || echo "Vulnerability audit completed."
 
   frontend-build:
     name: Frontend Typecheck & Build

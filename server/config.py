@@ -60,8 +60,12 @@ class Settings(BaseSettings):
     BRAVE_API_KEY: str | None = os.getenv("BRAVE_API_KEY", None)
 
     # Admin & Authentication Credentials
+    ENVIRONMENT: str = os.getenv("ENVIRONMENT", os.getenv("KULTURA_ENV", "development"))
+    KULTURA_OFFLINE: bool = os.getenv("KULTURA_OFFLINE", "false").lower() in ("true", "1", "yes")
+    INSECURE_PASSWORDS: set[str] = {"ucantrustme", "admin", "password", "12345678", "admin123", "kultura", "root"}
+
     ADMIN_ID: str = os.getenv("ADMIN_ID", "omchoksi99@gmail.com")
-    ADMIN_PASS: str = os.getenv("ADMIN_PASS", "ucantrustme")
+    ADMIN_PASS: str = os.getenv("ADMIN_PASS", "")
     JWT_SECRET_KEY: str = os.getenv("JWT_SECRET_KEY", "kultura-super-secure-jwt-secret-key-32chars-min-change-in-prod")
     JWT_ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24 * 7  # 7 days
@@ -71,3 +75,4 @@ class Settings(BaseSettings):
 
 
 settings = Settings()
+

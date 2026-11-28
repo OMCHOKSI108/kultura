@@ -1,6 +1,6 @@
 <h1 align="center">Kultura</h1>
 
-<p align="center">All-in-One Local Multi-Provider AI Inference Gateway & Web UI with Zero-Waste VRAM Management and Full Observability.</p>
+<p align="center">Hardened Local Multi-Provider AI Inference Gateway & Web UI with Zero-Waste VRAM Management, Real Observability, and Strict RBAC.</p>
 
 <p align="center">
   <a href="https://hub.docker.com/r/omchoksi/kultura"><img src="https://img.shields.io/docker/pulls/omchoksi/kultura?color=blue&logo=docker" alt="Docker Pulls"></a>
@@ -29,25 +29,64 @@ Kultura connects a modern **Next.js 16** frontend (`client/`) to a **Python Fast
 
 ---
 
-## ⚡ Quick Start
+## ⚡ Quick Start (Fresh Machine with Docker + GPU)
 
-Run the entire platform in a single command with Docker:
+### 1. Clone & Start the Stack
 
 ```bash
-docker run -d \
-  --name kultura \
-  --gpus all \
-  -p 3000:3000 \
-  -p 8000:8000 \
-  -p 11434:11434 \
-  -v kultura_data:/var/lib/postgresql/data \
-  -v kultura_models:/root/.ollama \
-  -e ADMIN_ID=omchoksi99@gmail.com \
-  -e ADMIN_PASS=ucantrustme \
-  omchoksi/kultura:latest
+git clone https://github.com/OMCHOKSI108/kultura.git
+cd kultura
+cp .env.example .env
+docker compose up -d
 ```
 
-Open your browser at **`http://localhost:3000`** to log in and start chatting.
+Open **`http://localhost:3000`** in your browser.
+
+### 2. Retrieve Initial Admin Password
+
+If `ADMIN_PASS` is not set in `.env`, Kultura automatically generates a cryptographically secure random password and prints it once to startup logs:
+
+```bash
+docker compose logs gateway | grep "Generated random Admin password" -A 2
+```
+
+### 3. Change or Reset Admin Password via Terminal CLI
+
+You can set or change the admin password at any time directly via the CLI:
+
+```bash
+# Inside running container:
+docker compose exec gateway python scripts/admin_cli.py set-password \
+  --email admin@example.com \
+  --password "YourNewSecurePassword123!"
+
+# Or on local development host:
+python server/scripts/admin_cli.py set-password \
+  --email admin@example.com \
+  --password "YourNewSecurePassword123!"
+```
+
+### 4. Create User Accounts
+
+- **Via Web UI**: Log in as Admin, click **Users** in the sidebar navigation, and click **Create User** (specify username, email, initial password, and role).
+- **Via Terminal CLI**:
+  ```bash
+  docker compose exec gateway python scripts/admin_cli.py create-admin \
+    --username newadmin \
+    --email newadmin@example.com \
+    --password "StrongAdminPass123!"
+  ```
+
+---
+
+## 🔐 Baseline Security & Hardening
+
+- **Production Mode Password Refusal**: In `ENVIRONMENT=production`, the gateway **refuses to start** if configured with default or weak passwords (e.g., `ucantrustme`, `admin`, or < 12 characters).
+- **Offline Air-Gapped Mode (`KULTURA_OFFLINE=true`)**: Completely blocks outbound internet calls (web search, external Hugging Face queries). All models must be volume-mounted to `/models`.
+- **Restricted Docker Socket Proxy**: The gateway does **not** mount `/var/run/docker.sock` directly. It communicates through `docker-socket-proxy`, granting only unprivileged container lifecycle controls (start/stop/inspect) on labelled containers without host access. See [Docker Socket Security Docs](docs/security_docker_socket.md).
+- **Non-Root Containers**: Gateway runs as unprivileged user `kultura:10001` and frontend runs as `nextjs:1001`.
+- **Liveness & Readiness Probes**: Built-in `/healthz` and `/readyz` endpoints for Kubernetes/Docker health checks.
+- **Strict Private RBAC**: Cookie-based HttpOnly JWT sessions with double-submit CSRF protection (`X-CSRF-Token`). Standard users can load local models for inference and generate API keys, while model downloads and system observability remain strictly Admin-only.
 
 ---
 
@@ -57,7 +96,6 @@ Open your browser at **`http://localhost:3000`** to log in and start chatting.
 - **Deep Reasoning & Thinking Tokens**: Normalizes raw output from all 5 engines, streaming `<think>...</think>` and `reasoning_content` tags into distinct, collapsible thinking blocks with duration and token counts.
 - **System Observability & Analytics (Admin)**: Tracks P50, P95, and P99 latencies, TTFT, tokens/sec throughput, prompt/completion/thinking token accounting, per-user usage, and estimated USD compute costs.
 - **Hugging Face Model Hub**: Search, filter (Tasks, Architectures, Quantizations), and download public or personal Hugging Face models (e.g. `OMCHOKSI108/mycustomModel`) with real-time SSE progress indicators.
-- **Enterprise RBAC & Security**: Strict private application mode, HttpOnly cookie sessions, double-submit CSRF protection (`X-CSRF-Token`), and granular role boundaries separating Admin and Standard Users.
 - **OpenAI-Compatible Coding Agent API**: Generate self-service API keys (`kult_...`) to connect coding agents like Cursor, Continue, Aider, Claude Code, and Cline to `http://localhost:8000/v1/chat/completions`.
 - **Multimodal Vision**: Encodes image attachments to OpenAI-compatible base64 `image_url` data URIs for vision-capable models.
 - **Strict PostgreSQL 16 Persistence**: Saves sessions, messages, reasoning traces, attachments, metrics, and API keys across restarts.
@@ -71,32 +109,65 @@ Open your browser at **`http://localhost:3000`** to log in and start chatting.
 version: '3.8'
 
 services:
-  kultura:
-    image: omchoksi/kultura:latest
-    container_name: kultura
+  frontend:
+    image: omchoksi/kultura-frontend:latest
+    container_name: kultura-frontend
     restart: unless-stopped
     ports:
-      - "3000:3000"    # Web UI
-      - "8000:8000"    # Gateway API & Swagger Docs
-      - "11434:11434"  # Ollama Engine
+      - "3000:3000"
     environment:
-      - ADMIN_ID=omchoksi99@gmail.com
-      - ADMIN_PASS=ucantrustme
-      - SECRET_KEY=replace_with_a_secure_random_key
+      - NEXT_PUBLIC_SERVER_URL=http://localhost:8000
+      - NEXT_PUBLIC_CLIENT_URL=http://localhost:3000
+
+  gateway:
+    image: omchoksi/kultura-gateway:latest
+    container_name: kultura-gateway
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      - DATABASE_URL=postgresql+asyncpg://kultura:kultura@db:5432/kultura
+      - MODELS_DIR=/models
+      - DOCKER_HOST=tcp://docker-socket-proxy:2375
+      - ENVIRONMENT=production
+      - ADMIN_ID=admin@example.com
+      - ADMIN_PASS=  # Leave empty to generate secure password, or provide strong password
+      - KULTURA_OFFLINE=false
     volumes:
-      - kultura_db:/var/lib/postgresql/data
-      - kultura_models:/root/.ollama
-    deploy:
-      resources:
-        reservations:
-          devices:
-            - driver: nvidia
-              count: all
-              capabilities: [gpu]
+      - ./models:/models
+    depends_on:
+      - db
+      - docker-socket-proxy
+
+  docker-socket-proxy:
+    image: tecnativa/docker-socket-proxy:latest
+    container_name: kultura-docker-proxy
+    restart: unless-stopped
+    environment:
+      - CONTAINERS=1
+      - POST=1
+      - IMAGES=1
+      - INFO=1
+      - PING=1
+      - EXEC=0
+      - VOLUMES=0
+      - SECRETS=0
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+
+  db:
+    image: postgres:16-alpine
+    container_name: kultura-db
+    restart: unless-stopped
+    environment:
+      - POSTGRES_USER=kultura
+      - POSTGRES_PASSWORD=kultura
+      - POSTGRES_DB=kultura
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
 
 volumes:
-  kultura_db:
-  kultura_models:
+  postgres_data:
 ```
 
 ---
@@ -107,6 +178,8 @@ Interactive OpenAPI / Swagger documentation is accessible at:
 - **Swagger UI**: `http://localhost:8000/docs`
 - **ReDoc**: `http://localhost:8000/redoc`
 
+- `GET /healthz`: Liveness probe.
+- `GET /readyz`: Readiness probe (database connectivity and offline status).
 - `GET /api/providers`: Provider statuses and container health.
 - `GET /api/providers/vram`: Real-time NVIDIA VRAM telemetry.
 - `GET /api/providers/{provider}/models`: Available models.
