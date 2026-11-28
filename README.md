@@ -1,8 +1,10 @@
 <h1 align="center">Kultura</h1>
 
-<p align="center">Local Multi-Provider AI Inference Gateway & Dark-Themed Web UI with Zero-Waste VRAM Management.</p>
+<p align="center">All-in-One Local Multi-Provider AI Inference Gateway & Web UI with Zero-Waste VRAM Management and Full Observability.</p>
 
 <p align="center">
+  <a href="https://hub.docker.com/r/omchoksi/kultura"><img src="https://img.shields.io/docker/pulls/omchoksi/kultura?color=blue&logo=docker" alt="Docker Pulls"></a>
+  <a href="https://hub.docker.com/r/omchoksi/kultura"><img src="https://img.shields.io/docker/image-size/omchoksi/kultura/latest" alt="Image Size"></a>
   <a href="https://nextjs.org"><img src="https://img.shields.io/badge/Next.js-16-000000?logo=nextdotjs&logoColor=white" alt="Next.js"></a>
   <a href="https://react.dev"><img src="https://img.shields.io/badge/React-19-149ECA?logo=react&logoColor=white" alt="React"></a>
   <a href="https://fastapi.tiangolo.com"><img src="https://img.shields.io/badge/FastAPI-0.115-009688?logo=fastapi&logoColor=white" alt="FastAPI"></a>
@@ -16,7 +18,7 @@
 
 ## Architecture Overview
 
-Kultura connects the Next.js 16 frontend (`client/`) to a Python 3.12 FastAPI **Aggregation Gateway & Lifecycle Orchestrator** (`server/`). It is optimized for 4GB VRAM GPUs (e.g. NVIDIA RTX 3050 Laptop) using a **Mutual-Exclusion "Zero-Waste VRAM Manager"** that ensures only one engine and model occupies GPU memory at any given time.
+Kultura connects a modern **Next.js 16** frontend (`client/`) to a **Python FastAPI** Aggregation Gateway & Lifecycle Orchestrator (`server/`). It is optimized for consumer GPUs (e.g., 4GB NVIDIA RTX 3050 Laptop) using a **Mutual-Exclusion Zero-Waste VRAM Manager** that ensures only one engine and model occupies GPU memory at any given time.
 
 ### Supported Providers (5 Total)
 1. **Ollama**: Dockerized on port `11434` with on-demand `keep_alive: 0` eviction.
@@ -27,65 +29,96 @@ Kultura connects the Next.js 16 frontend (`client/`) to a Python 3.12 FastAPI **
 
 ---
 
-## Key Features
+## ⚡ Quick Start
 
-- **Single-Gateway Mutual Exclusion**: Unloads preceding models and stops conflicting GPU containers before launching the target model.
-- **Unified SSE Streaming**: Normalizes raw output from all 5 engines, real-time separation of `<think>...</think>` and `reasoning_content` tags into distinct SSE events (`thinking`, `content`, `metrics`, `done`).
-- **Telemetry & Metrics**: Live tokens/sec, Time-To-First-Token (TTFT), thinking duration, and token counts.
-- **Multimodal Vision**: Encodes image attachments to OpenAI-compatible base64 `image_url` data URIs for vision models (`qwen3.5:4b` and `gemma4:e2b`).
-- **Strict PostgreSQL 16 Persistence**: Saves sessions, messages, reasoning traces, attachments, and metrics across reloads.
+Run the entire platform in a single command with Docker:
+
+```bash
+docker run -d \
+  --name kultura \
+  --gpus all \
+  -p 3000:3000 \
+  -p 8000:8000 \
+  -p 11434:11434 \
+  -v kultura_data:/var/lib/postgresql/data \
+  -v kultura_models:/root/.ollama \
+  -e ADMIN_ID=omchoksi99@gmail.com \
+  -e ADMIN_PASS=ucantrustme \
+  omchoksi/kultura:latest
+```
+
+Open your browser at **`http://localhost:3000`** to log in and start chatting.
+
+---
+
+## 🌟 Key Features
+
+- **Single-Gateway Mutual Exclusion**: Unloads preceding models and stops conflicting GPU containers before launching the target model to prevent OOM errors.
+- **Deep Reasoning & Thinking Tokens**: Normalizes raw output from all 5 engines, streaming `<think>...</think>` and `reasoning_content` tags into distinct, collapsible thinking blocks with duration and token counts.
+- **System Observability & Analytics (Admin)**: Tracks P50, P95, and P99 latencies, TTFT, tokens/sec throughput, prompt/completion/thinking token accounting, per-user usage, and estimated USD compute costs.
+- **Hugging Face Model Hub**: Search, filter (Tasks, Architectures, Quantizations), and download public or personal Hugging Face models (e.g. `OMCHOKSI108/mycustomModel`) with real-time SSE progress indicators.
+- **Enterprise RBAC & Security**: Strict private application mode, HttpOnly cookie sessions, double-submit CSRF protection (`X-CSRF-Token`), and granular role boundaries separating Admin and Standard Users.
+- **OpenAI-Compatible Coding Agent API**: Generate self-service API keys (`kult_...`) to connect coding agents like Cursor, Continue, Aider, Claude Code, and Cline to `http://localhost:8000/v1/chat/completions`.
+- **Multimodal Vision**: Encodes image attachments to OpenAI-compatible base64 `image_url` data URIs for vision-capable models.
+- **Strict PostgreSQL 16 Persistence**: Saves sessions, messages, reasoning traces, attachments, metrics, and API keys across restarts.
 - **Idle Auto-Unload TTL**: Background worker frees VRAM after 10 minutes of inactivity.
 
 ---
 
-## Getting Started
+## 🐳 Docker Compose Deployment
 
-### 1. Download Model Weights
-Run the helper script to download shared GGUF weights, vision mmproj projectors, and pull Ollama models:
+```yaml
+version: '3.8'
 
-```bash
-./server/scripts/download-models.sh
+services:
+  kultura:
+    image: omchoksi/kultura:latest
+    container_name: kultura
+    restart: unless-stopped
+    ports:
+      - "3000:3000"    # Web UI
+      - "8000:8000"    # Gateway API & Swagger Docs
+      - "11434:11434"  # Ollama Engine
+    environment:
+      - ADMIN_ID=omchoksi99@gmail.com
+      - ADMIN_PASS=ucantrustme
+      - SECRET_KEY=replace_with_a_secure_random_key
+    volumes:
+      - kultura_db:/var/lib/postgresql/data
+      - kultura_models:/root/.ollama
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+
+volumes:
+  kultura_db:
+  kultura_models:
 ```
-
-### 2. Launch Entire Connected Stack (Frontend + Backend + PostgreSQL)
-Start all services in Docker:
-
-```bash
-docker compose up -d
-```
-
-Open [http://localhost:3000](http://localhost:3000).
-
-*Note: GPU inference containers (`ollama`, `llamacpp`, `koboldcpp`) are on-demand profiles and will be started automatically by the gateway when selected.*
 
 ---
 
-## Publishing to Docker Hub
+## 📚 API Reference
 
-You can build and publish the container images to Docker Hub with models baked in during build creation:
-
-```bash
-# Build images with model weights included during build creation:
-./server/scripts/docker-publish.sh YOUR_DOCKERHUB_USERNAME --with-models
-
-# Push to Docker Hub:
-docker push YOUR_DOCKERHUB_USERNAME/kultura-frontend:latest
-docker push YOUR_DOCKERHUB_USERNAME/kultura-gateway:latest
-```
-
-Once pushed, anyone can run your entire platform simply by pulling your image or using `docker compose up`.
-
----
-
-## API Documentation
-
-Interactive Swagger documentation is available at:
-[http://localhost:8000/docs](http://localhost:8000/docs)
+Interactive OpenAPI / Swagger documentation is accessible at:
+- **Swagger UI**: `http://localhost:8000/docs`
+- **ReDoc**: `http://localhost:8000/redoc`
 
 - `GET /api/providers`: Provider statuses and container health.
 - `GET /api/providers/vram`: Real-time NVIDIA VRAM telemetry.
-- `GET /api/providers/{provider}/models`: Available models (scans `/models/*.gguf` even when stopped).
+- `GET /api/providers/{provider}/models`: Available models.
 - `POST /api/providers/{provider}/load`: SSE stream of model loading progress.
 - `POST /api/providers/unload`: Manual VRAM eject button.
 - `POST /api/chat/completions`: Unified streaming chat endpoint with multimodal vision.
+- `POST /v1/chat/completions`: OpenAI-compatible endpoint for developer agents.
 - `GET/POST/PATCH/DELETE /api/sessions`: Chat history management.
+- `GET /api/observability/overview`: P95 latency, throughput, token and cost telemetry.
+
+---
+
+## 📄 License
+
+Distributed under the Apache 2.0 License.
