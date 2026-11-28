@@ -55,7 +55,9 @@ jobs:
           ADMIN_PASS: ucantrustme
           DATABASE_URL: postgresql+asyncpg://kultura:kultura@127.0.0.1:5432/kultura
         run: |
-          PYTHONPATH=server uvicorn main:app --app-dir server --port 8000 &
+          cd server
+          python -m uvicorn main:app --port 8000 &
+          cd ..
           for i in {1..30}; do
             STATUS=$(curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:8000/api/providers || true)
             if [ "$STATUS" = "401" ] || [ "$STATUS" = "200" ]; then
