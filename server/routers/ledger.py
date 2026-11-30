@@ -166,3 +166,69 @@ async def get_cost_per_1m_tokens(
         )
 
     return {"models": models_breakdown}
+
+
+@router.get("/economics")
+async def get_economics_analysis(
+    cloud_price_per_1m: Optional[float] = Query(None, gt=0),
+    current_user: UserModel = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    Admin-only Economics endpoint:
+    Returns Cost per 1M tokens vs. Utilization % curve, break-even u*, and current 'you are here' marker.
+    """
+    if current_user.role != "admin":
+        raise HTTPException(status_code=403, detail="Admin privileges required to view organization economics.")
+
+    from config import settings
+    from services.economics import compute_economics_curve
+
+    # Aggregate real recorded totals from usage_ledger
+    agg_stmt = select(
+        func.coalesce(func.sum(UsageLedgerModel.total_tokens), 0),
+        func.coalesce(func.sum(UsageLedgerModel.duration_ms), 0.0),
+        func.coalesce(func.sum(UsageLedgerModel.cost), 0.0),
+        func.coalesce(func.sum(UsageLedgerModel.energy_j), 0.0),
+    )
+    total_tokens, total_duration_ms, total_cost, total_energy_j = (await db.execute(agg_stmt)).one()
+
+    total_active_sec = float(total_duration_ms or 0.0) / 1000.0
+    overhead = joule_meter.get_overhead_pool()
+    idle_sec = float(overhead.get("idle_hours", 0.0)) * 3600.0
+    total_observed_sec = total_active_sec + idle_sec
+
+    current_utilization_pct = (
+        round((total_active_sec / total_observed_sec) * 100.0, 2) if total_observed_sec > 0 else 0.0
+    )
+    measured_tps = (float(total_tokens) / total_active_sec) if total_active_sec > 0 and total_tokens > 0 else 40.0
+    measured_active_w = (
+        (float(total_energy_j) / total_active_sec) + joule_meter.idle_power_w
+        if total_active_sec > 0 and total_energy_j > 0
+        else max(joule_meter.idle_power_w + 45.0, joule_meter.current_power_w)
+    )
+    measured_cost_per_1m = (
+        round((float(total_cost) / float(total_tokens)) * 1_000_000.0, 4) if total_tokens > 0 else None
+    )
+
+    ref_cloud_price = cloud_price_per_1m if cloud_price_per_1m is not None else settings.CLOUD_PRICE_PER_1M_TOKENS
+    econ = compute_economics_curve(
+        gpu_capex_usd=settings.GPU_CAPEX_USD,
+        gpu_lifetime_hours=settings.GPU_LIFETIME_HOURS,
+        idle_power_w=joule_meter.idle_power_w,
+        active_power_w=measured_active_w,
+        tariff_per_kwh=joule_meter.tariff_per_kwh,
+        tokens_per_sec=measured_tps,
+        cloud_price_per_1m=ref_cloud_price,
+    )
+
+    return {
+        **econ,
+        "cloud_reference_model": settings.CLOUD_REFERENCE_MODEL,
+        "currency": joule_meter.currency,
+        "current_utilization_pct": current_utilization_pct,
+        "measured_cost_per_1m": measured_cost_per_1m,
+        "measured_tokens_per_sec": round(measured_tps, 2),
+        "total_tokens": int(total_tokens or 0),
+        "method": joule_meter.current_method,
+    }
