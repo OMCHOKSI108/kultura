@@ -54,6 +54,9 @@ async def chat_completions(
     - Normalizes outputs across all providers into standard SSE events (status, sources, thinking, content, metrics, done)
     - Persists provider, model, reasoning, and sources_json per message
     """
+    from services.economics import enforce_api_key_budget
+    await enforce_api_key_budget(db, getattr(current_user, "_api_key_id", None))
+
     try:
         provider = get_provider(request.provider)
     except ValueError as e:

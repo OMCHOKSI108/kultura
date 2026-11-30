@@ -146,6 +146,7 @@ async def get_current_user(
                 detail="User account associated with this API key is inactive or deleted.",
                 headers={"WWW-Authenticate": "Bearer"},
             )
+        setattr(user, "_api_key_id", api_key_record.id)
         return user
 
     # 2. JWT Access Token authentication (UI Sessions)
