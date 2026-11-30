@@ -7,6 +7,9 @@ from routers.auth import router as auth_router
 from routers.observability import router as observability_router
 from routers.api_keys import router as api_keys_router
 from routers.ledger import router as ledger_router
+from routers.audio import router as audio_router
+from routers.rag import router as rag_router
+from routers.mcp import router as mcp_router
 
 __all__ = [
     "providers_router",
@@ -18,6 +21,9 @@ __all__ = [
     "observability_router",
     "api_keys_router",
     "ledger_router",
+    "audio_router",
+    "rag_router",
+    "mcp_router",
 ]
 
 

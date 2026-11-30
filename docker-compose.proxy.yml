@@ -1,0 +1,36 @@
+services:
+  caddy:
+    image: caddy:2-alpine
+    container_name: kultura-caddy
+    restart: unless-stopped
+    environment:
+      - DOMAIN=${DOMAIN:?Set DOMAIN to your public hostname, e.g. ai.example.com}
+      - ACME_EMAIL=${ACME_EMAIL:?Set ACME_EMAIL for Let's Encrypt certificate notices}
+      - CADDY_MAX_BODY_SIZE=${CADDY_MAX_BODY_SIZE:-100MB}
+    ports:
+      - "80:80/tcp"
+      - "443:443/tcp"
+      - "443:443/udp"
+    volumes:
+      - ./caddy:/etc/caddy:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      frontend:
+        condition: service_started
+      gateway:
+        condition: service_started
+    networks:
+      - kultura-net
+
+  frontend:
+    ports: !override
+      - "127.0.0.1:3000:3000/tcp"
+
+  gateway:
+    ports: !override
+      - "127.0.0.1:8000:8000/tcp"
+
+volumes:
+  caddy_data:
+  caddy_config:

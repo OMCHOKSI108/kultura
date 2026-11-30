@@ -9,6 +9,7 @@ from sqlalchemy import (
     Boolean,
     DateTime,
     ForeignKey,
+    JSON,
 )
 from sqlalchemy.orm import relationship
 from database import Base
@@ -171,4 +172,37 @@ class OverheadPoolModel(Base):
     last_calibrated_w = Column(Float, default=25.0, nullable=False)
     calibration_method = Column(String(16), default="estimated", nullable=False)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+
+
+class KnowledgeDocumentModel(Base):
+    """Per-user uploaded document for RAG knowledge base."""
+    __tablename__ = "knowledge_documents"
+
+    id = Column(String, primary_key=True, index=True)
+    user_id = Column(String, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    filename = Column(String(512), nullable=False)
+    content_type = Column(String(128), default="text/plain", nullable=False)
+    char_count = Column(Integer, default=0, nullable=False)
+    chunk_count = Column(Integer, default=0, nullable=False)
+    parser_used = Column(String(64), default="native", nullable=False)  # "docling" | "native"
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False, index=True)
+
+    chunks = relationship("KnowledgeChunkModel", back_populates="document", cascade="all, delete-orphan")
+
+
+class KnowledgeChunkModel(Base):
+    """Embedded text chunk belonging to a KnowledgeDocumentModel."""
+    __tablename__ = "knowledge_chunks"
+
+    id = Column(String, primary_key=True, index=True)
+    document_id = Column(String, ForeignKey("knowledge_documents.id", ondelete="CASCADE"), nullable=False, index=True)
+    user_id = Column(String, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    chunk_index = Column(Integer, nullable=False)
+    content = Column(Text, nullable=False)
+    embedding = Column(JSON, nullable=False)  # Float vector from EmbedCrate or deterministic fallback
+    embedding_model = Column(String(128), default="BAAI/bge-small-en-v1.5", nullable=False)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+    document = relationship("KnowledgeDocumentModel", back_populates="chunks")
+
 

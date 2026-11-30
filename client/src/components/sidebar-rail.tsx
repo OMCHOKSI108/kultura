@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useRef, useCallback, useEffect } from "react";
-import { Boxes, Users, User as UserIcon, Activity, Settings, Zap } from "lucide-react";
+import { Boxes, Users, User as UserIcon, Activity, Settings, Zap, BookOpen } from "lucide-react";
 import { PixelMLogoBox } from "./brand-logo";
 import type { ChatSession } from "@/types/chat";
 import { useAuth } from "@/context/auth-context";
@@ -72,8 +72,8 @@ interface SidebarRailProps {
   onNewChat: () => void;
   onOpenSession: (session: ChatSession) => void;
   onDeleteSession: (id: string) => void;
-  activeView?: "chat" | "hub" | "users" | "observability" | "settings" | "energy";
-  onSelectView?: (view: "chat" | "hub" | "users" | "observability" | "settings" | "energy") => void;
+  activeView?: "chat" | "hub" | "users" | "observability" | "settings" | "energy" | "knowledge";
+  onSelectView?: (view: "chat" | "hub" | "users" | "observability" | "settings" | "energy" | "knowledge") => void;
   activeDownloadsCount?: number;
 }
 
@@ -171,6 +171,18 @@ export function SidebarRail({
           }}
         >
           <Zap className="w-4 h-4 text-amber-400" />
+        </RailBtn>
+
+        {/* Knowledge Base (RAG), Voice & MCP Tools */}
+        <RailBtn
+          label="Knowledge Base, Voice & MCP"
+          active={activeView === "knowledge"}
+          onClick={() => {
+            onSelectView?.(activeView === "knowledge" ? "chat" : "knowledge");
+            setHistoryOpen(false);
+          }}
+        >
+          <BookOpen className="w-4 h-4 text-pink-400" />
         </RailBtn>
 
         {/* Users & Access - Controlled by users:manage permission */}

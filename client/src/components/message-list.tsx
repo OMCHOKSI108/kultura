@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, useMemo } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { Globe, ChevronDown, ExternalLink, Zap, Info, X } from "lucide-react";
+import { Globe, ChevronDown, ExternalLink, Zap, Info, X, Volume2 } from "lucide-react";
 import type { Message, WebSource } from "@/types/chat";
 import { ThinkingBlock } from "./thinking-block";
 import { ModelBrandIcon } from "./model-brand-icon";
@@ -248,6 +248,7 @@ function GeneratingIndicator({ createdAt }: { createdAt?: string }) {
 
 function StatsBar({ message, onDelete }: { message: Message; onDelete?: () => void }) {
   const [copied, setCopied] = useState(false);
+  const [speaking, setSpeaking] = useState(false);
   const [liveElapsed, setLiveElapsed] = useState("0.0s");
   const [showEnergyInfo, setShowEnergyInfo] = useState(false);
 
@@ -273,6 +274,36 @@ function StatsBar({ message, onDelete }: { message: Message; onDelete?: () => vo
         setTimeout(() => setCopied(false), 2000);
       })
       .catch(() => {});
+  }
+
+  async function speak() {
+    if (speaking || !message.content) return;
+    setSpeaking(true);
+    try {
+      const csrfMatch = document.cookie.match(/(?:^|;\s*)kultura_csrf=([^;]+)/);
+      const headers: Record<string, string> = { "Content-Type": "application/json" };
+      if (csrfMatch) headers["X-CSRF-Token"] = decodeURIComponent(csrfMatch[1]);
+      const res = await fetch("/api/audio/speech", {
+        method: "POST",
+        credentials: "include",
+        headers,
+        body: JSON.stringify({ input: message.content.slice(0, 4000), voice: "af_heart" }),
+      });
+      if (res.ok) {
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        const audio = new Audio(url);
+        audio.onended = () => {
+          URL.revokeObjectURL(url);
+          setSpeaking(false);
+        };
+        await audio.play();
+        return;
+      }
+    } catch {
+      // TTS sidecar unavailable
+    }
+    setSpeaking(false);
   }
 
   const energyJoules = message.energyJ !== undefined ? message.energyJ : 0;
@@ -403,6 +434,15 @@ function StatsBar({ message, onDelete }: { message: Message; onDelete?: () => vo
         </div>
 
         <div className="flex items-center gap-1">
+          {!message.isStreaming && (
+            <button
+              onClick={speak}
+              title={speaking ? "Speaking..." : "Read aloud (Kokoro TTS)"}
+              className={`p-1 rounded transition-colors ${speaking ? "text-pink-400 animate-pulse" : "text-gray-500 hover:text-white"}`}
+            >
+              <Volume2 className="w-3.5 h-3.5" />
+            </button>
+          )}
           <button onClick={copy} title="Copy" className="p-1 rounded text-gray-500 hover:text-white transition-colors">
             {copied ? <IcoCheck /> : <IcoCopy />}
           </button>

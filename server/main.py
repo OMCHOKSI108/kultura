@@ -16,6 +16,9 @@ from routers import (
     observability_router,
     api_keys_router,
     ledger_router,
+    audio_router,
+    rag_router,
+    mcp_router,
 )
 from services.orchestrator import orchestrator
 from services.joule_meter import joule_meter
@@ -69,6 +72,9 @@ app.include_router(providers_router)
 app.include_router(sessions_router)
 app.include_router(chat_router)
 app.include_router(hub_router)
+app.include_router(audio_router)
+app.include_router(rag_router)
+app.include_router(mcp_router)
 
 
 

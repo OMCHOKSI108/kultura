@@ -8,6 +8,8 @@ from models.db_models import (
     ProviderConfigModel,
     UsageLedgerModel,
     OverheadPoolModel,
+    KnowledgeDocumentModel,
+    KnowledgeChunkModel,
 )
 
 __all__ = [
@@ -20,6 +22,8 @@ __all__ = [
     "ProviderConfigModel",
     "UsageLedgerModel",
     "OverheadPoolModel",
+    "KnowledgeDocumentModel",
+    "KnowledgeChunkModel",
 ]
 
 

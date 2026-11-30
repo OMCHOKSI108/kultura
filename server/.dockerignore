@@ -6,7 +6,6 @@ __pycache__
 .coverage
 htmlcov
 .env*
-models/
 *.gguf
 .venv
 venv/

@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState, useEffect } from "react";
-import { Brain, Zap, Square, Globe } from "lucide-react";
+import { Brain, Zap, Square, Globe, Mic, Loader2 } from "lucide-react";
 import type { FileAttachment, ChatInferenceSettings } from "@/types/chat";
 import { ChatSettingsPopover } from "./chat-settings-popover";
 
@@ -76,8 +76,62 @@ export function PromptComposer({
 }: PromptComposerProps) {
   const [text, setText] = useState("");
   const [dragging, setDragging] = useState(false);
+  const [recording, setRecording] = useState(false);
+  const [transcribing, setTranscribing] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const textRef = useRef<HTMLTextAreaElement>(null);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const audioChunksRef = useRef<Blob[]>([]);
+
+  const toggleVoiceRecording = async () => {
+    if (recording && mediaRecorderRef.current) {
+      mediaRecorderRef.current.stop();
+      setRecording(false);
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const recorder = new MediaRecorder(stream);
+      audioChunksRef.current = [];
+      recorder.ondataavailable = (ev) => {
+        if (ev.data.size > 0) audioChunksRef.current.push(ev.data);
+      };
+      recorder.onstop = async () => {
+        stream.getTracks().forEach((t) => t.stop());
+        const blob = new Blob(audioChunksRef.current, { type: "audio/webm" });
+        if (blob.size === 0) return;
+        setTranscribing(true);
+        try {
+          const form = new FormData();
+          form.append("file", blob, "voice.webm");
+          const csrfMatch = document.cookie.match(/(?:^|;\s*)kultura_csrf=([^;]+)/);
+          const headers: Record<string, string> = {};
+          if (csrfMatch) headers["X-CSRF-Token"] = decodeURIComponent(csrfMatch[1]);
+          const res = await fetch("/api/audio/transcribe", {
+            method: "POST",
+            credentials: "include",
+            headers,
+            body: form,
+          });
+          if (res.ok) {
+            const data = await res.json();
+            if (data.text) {
+              setText((prev) => (prev ? `${prev} ${data.text}` : data.text));
+            }
+          }
+        } catch {
+          // Whisper sidecar unavailable
+        } finally {
+          setTranscribing(false);
+        }
+      };
+      mediaRecorderRef.current = recorder;
+      recorder.start();
+      setRecording(true);
+    } catch {
+      setRecording(false);
+    }
+  };
 
   // Global ESC key listener to abort generation
   useEffect(() => {
@@ -311,8 +365,23 @@ export function PromptComposer({
           )}
         </div>
 
-        {/* Right Side: Stop Button or Send Button */}
-        <div>
+        {/* Right Side: Voice Mic + Stop/Send Button */}
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={toggleVoiceRecording}
+            disabled={transcribing || isGenerating}
+            aria-label={recording ? "Stop voice recording" : "Voice input (Whisper STT)"}
+            title={recording ? "Recording... Click to transcribe" : "Voice input (Whisper STT)"}
+            className={`flex items-center justify-center rounded-full transition-all ${
+              recording
+                ? "bg-pink-600 text-white animate-pulse"
+                : "bg-zinc-800/80 text-zinc-400 hover:text-zinc-100 hover:bg-zinc-700"
+            }`}
+            style={{ width: 30, height: 30 }}
+          >
+            {transcribing ? <Loader2 size={14} className="animate-spin" /> : <Mic size={14} />}
+          </button>
           {isGenerating ? (
             <button
               onClick={onStop}

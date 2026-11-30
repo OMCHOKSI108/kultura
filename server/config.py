@@ -43,12 +43,24 @@ class Settings(BaseSettings):
     LMSTUDIO_BASE_URL: str = os.getenv("LMSTUDIO_BASE_URL", "http://host.docker.internal:1234")
     JAN_BASE_URL: str = os.getenv("JAN_BASE_URL", "http://host.docker.internal:1337")
 
+    # Optional Capability Sidecars (Voice, RAG, MCP)
+    WHISPER_BASE_URL: str = os.getenv("WHISPER_BASE_URL", "http://whisper:9000")
+    KOKORO_BASE_URL: str = os.getenv("KOKORO_BASE_URL", "http://kokoro:8880")
+    EMBEDDINGS_BASE_URL: str = os.getenv("EMBEDDINGS_BASE_URL", "http://embeddings:8000")
+    DOCLING_BASE_URL: str = os.getenv("DOCLING_BASE_URL", "http://docling:5001")
+    MCP_BASE_URL: str = os.getenv("MCP_BASE_URL", "http://mcp:3000")
+
     # Local fallback endpoints if not running in Docker
     LOCAL_OLLAMA_URL: str = os.getenv("LOCAL_OLLAMA_URL", "http://localhost:11434")
     LOCAL_LLAMACPP_URL: str = os.getenv("LOCAL_LLAMACPP_URL", "http://localhost:8080")
     LOCAL_KOBOLDCPP_URL: str = os.getenv("LOCAL_KOBOLDCPP_URL", "http://localhost:5001")
     LOCAL_LMSTUDIO_URL: str = os.getenv("LOCAL_LMSTUDIO_URL", "http://localhost:1234")
     LOCAL_JAN_URL: str = os.getenv("LOCAL_JAN_URL", "http://localhost:1337")
+    LOCAL_WHISPER_URL: str = os.getenv("LOCAL_WHISPER_URL", "http://localhost:9000")
+    LOCAL_KOKORO_URL: str = os.getenv("LOCAL_KOKORO_URL", "http://localhost:8880")
+    LOCAL_EMBEDDINGS_URL: str = os.getenv("LOCAL_EMBEDDINGS_URL", "http://localhost:8001")
+    LOCAL_DOCLING_URL: str = os.getenv("LOCAL_DOCLING_URL", "http://localhost:5002")
+    LOCAL_MCP_URL: str = os.getenv("LOCAL_MCP_URL", "http://localhost:3001")
 
     # Orchestrator & VRAM
     AUTO_UNLOAD_MINUTES: int = int(os.getenv("AUTO_UNLOAD_MINUTES", "10"))

@@ -43,6 +43,11 @@ services:
       - KOBOLDCPP_BASE_URL=${KOBOLDCPP_BASE_URL:-http://koboldcpp:5001}
       - LMSTUDIO_BASE_URL=${LMSTUDIO_BASE_URL:-http://host.docker.internal:1234}
       - JAN_BASE_URL=${JAN_BASE_URL:-http://host.docker.internal:1337}
+      - WHISPER_BASE_URL=${WHISPER_BASE_URL:-http://whisper:9000}
+      - KOKORO_BASE_URL=${KOKORO_BASE_URL:-http://kokoro:8880}
+      - EMBEDDINGS_BASE_URL=${EMBEDDINGS_BASE_URL:-http://embeddings:8000}
+      - DOCLING_BASE_URL=${DOCLING_BASE_URL:-http://docling:5001}
+      - MCP_BASE_URL=${MCP_BASE_URL:-http://mcp:3000}
       - AUTO_UNLOAD_MINUTES=${AUTO_UNLOAD_MINUTES:-10}
       - KULTURA_OFFLINE=${KULTURA_OFFLINE:-false}
     devices:
@@ -91,9 +96,9 @@ services:
     networks:
       - kultura-net
 
-  # ── Strict PostgreSQL 16 Persistence ──
+  # ── Strict PostgreSQL 16 + pgvector Persistence ──
   db:
-    image: postgres:16-alpine
+    image: pgvector/pgvector:pg16
     container_name: kultura-db
     restart: unless-stopped
     env_file:
@@ -189,6 +194,97 @@ services:
       - on-demand
       - all
 
+  # ── Voice STT: Kultura Whisper ──
+  whisper:
+    build:
+      context: ./docker-services/whisper
+      dockerfile: Dockerfile
+    image: ${DOCKER_HUB_USER:-omchoksi}/kultura-whisper:latest
+    container_name: kultura-whisper
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:9000:9000/tcp"
+    volumes:
+      - whisper_data:/var/lib/whisper
+    networks:
+      - kultura-net
+    profiles:
+      - voice
+      - all
+
+  # ── Voice TTS: Kultura Speech ──
+  kokoro:
+    build:
+      context: ./docker-services/kokoro
+      dockerfile: Dockerfile
+    image: ${DOCKER_HUB_USER:-omchoksi}/kultura-kokoro:latest
+    container_name: kultura-kokoro
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8880:8880/tcp"
+    volumes:
+      - kokoro_data:/var/lib/kokoro
+    networks:
+      - kultura-net
+    profiles:
+      - voice
+      - all
+
+  # ── RAG Embeddings: Kultura ONNX Embeddings ──
+  embeddings:
+    build:
+      context: ./docker-services/embeddings
+      dockerfile: Dockerfile
+    image: ${DOCKER_HUB_USER:-omchoksi}/kultura-embeddings:latest
+    container_name: kultura-embeddings
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8001:8000/tcp"
+    volumes:
+      - embeddings_data:/var/lib/embeddings
+    networks:
+      - kultura-net
+    profiles:
+      - rag
+      - all
+
+  # ── RAG Document Parser: Kultura Docling ──
+  docling:
+    build:
+      context: ./docker-services/docling
+      dockerfile: Dockerfile
+    image: ${DOCKER_HUB_USER:-omchoksi}/kultura-docling:latest
+    container_name: kultura-docling
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:5002:5001/tcp"
+    volumes:
+      - docling_data:/var/lib/docling
+    networks:
+      - kultura-net
+    profiles:
+      - rag
+      - all
+
+  # ── MCP Tools Gateway: Kultura MCP ──
+  mcp:
+    build:
+      context: ./docker-services/mcp
+      dockerfile: Dockerfile
+    image: ${DOCKER_HUB_USER:-omchoksi}/kultura-mcp:latest
+    container_name: kultura-mcp
+    restart: unless-stopped
+    expose:
+      - "3000"
+    volumes:
+      - mcp_data:/var/lib/mcp
+      - ./:/workspace:ro
+    networks:
+      - kultura-net
+    profiles:
+      - mcp
+      - all
+
 networks:
   kultura-net:
     driver: bridge
@@ -196,3 +292,8 @@ networks:
 volumes:
   postgres_data:
   ollama_data:
+  whisper_data:
+  kokoro_data:
+  embeddings_data:
+  docling_data:
+  mcp_data:
