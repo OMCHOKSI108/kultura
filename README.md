@@ -103,6 +103,29 @@ python server/scripts/admin_cli.py set-password \
 
 ---
 
+## 🐳 Official Docker Hub Images
+
+All Kultura containers are first-party, non-root production images published on Docker Hub:
+
+| Service | Docker Hub Repository | Profile | Description |
+| :--- | :--- | :---: | :--- |
+| **All-in-One Standalone** | [hub.docker.com/r/omchoksi/kultura](https://hub.docker.com/r/omchoksi/kultura) | Standalone | Single-container UI + Gateway + Embedded Postgres + Ollama |
+| **Gateway & Joule Meter** | [hub.docker.com/r/omchoksi/kultura-gateway](https://hub.docker.com/r/omchoksi/kultura-gateway) | `core` | FastAPI orchestrator, 10 Hz NVML Joule meter, RBAC & VRAM manager |
+| **Next.js 16 Web UI** | [hub.docker.com/r/omchoksi/kultura-frontend](https://hub.docker.com/r/omchoksi/kultura-frontend) | `core` | Chat workspace, reasoning traces, energy ledger & RAG/Voice UI |
+| **Whisper STT** | [hub.docker.com/r/omchoksi/kultura-whisper](https://hub.docker.com/r/omchoksi/kultura-whisper) | `voice` | OpenAI-compatible Speech-to-Text (`faster-whisper`) |
+| **Kokoro TTS** | [hub.docker.com/r/omchoksi/kultura-kokoro](https://hub.docker.com/r/omchoksi/kultura-kokoro) | `voice` | OpenAI-compatible Text-to-Speech (`espeak-ng` + `ffmpeg`) |
+| **ONNX Embeddings** | [hub.docker.com/r/omchoksi/kultura-embeddings](https://hub.docker.com/r/omchoksi/kultura-embeddings) | `rag` | OpenAI-compatible `/v1/embeddings` (`BAAI/bge-small-en-v1.5`) |
+| **Docling Parser** | [hub.docker.com/r/omchoksi/kultura-docling](https://hub.docker.com/r/omchoksi/kultura-docling) | `rag` | PDF, DOCX, XLSX & HTML to Markdown document parser |
+| **MCP Tool Gateway** | [hub.docker.com/r/omchoksi/kultura-mcp](https://hub.docker.com/r/omchoksi/kultura-mcp) | `mcp` | Model Context Protocol JSON-RPC 2.0 tool server |
+
+Start core + all optional capabilities with one command:
+```bash
+docker compose --profile all up -d
+./stack-check.sh
+```
+
+---
+
 ## 🐳 Docker Compose Deployment
 
 ```yaml
