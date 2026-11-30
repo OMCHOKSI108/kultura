@@ -74,6 +74,13 @@ class Settings(BaseSettings):
     IDLE_CALIBRATION_SEC: int = int(os.getenv("IDLE_CALIBRATION_SEC", "60"))
     POWER_SAMPLE_INTERVAL_SEC: float = float(os.getenv("POWER_SAMPLE_INTERVAL_SEC", "0.1"))
 
+    # Phase 2: Economics & Per-Key Budgets
+    CLOUD_REFERENCE_MODEL: str = os.getenv("CLOUD_REFERENCE_MODEL", "GPT-4o / Claude 3.5 Sonnet")
+    CLOUD_PRICE_PER_1M_TOKENS: float = float(os.getenv("CLOUD_PRICE_PER_1M_TOKENS", "5.00"))
+    GPU_CAPEX_USD: float = float(os.getenv("GPU_CAPEX_USD", "1500.0"))
+    GPU_LIFETIME_HOURS: float = float(os.getenv("GPU_LIFETIME_HOURS", "17520.0"))
+    DEFAULT_KEY_MONTHLY_BUDGET_USD: float = float(os.getenv("DEFAULT_KEY_MONTHLY_BUDGET_USD", "0.0"))
+
     # Web Search Providers
     SEARXNG_URL: str | None = os.getenv("SEARXNG_URL", None)
     TAVILY_API_KEY: str | None = os.getenv("TAVILY_API_KEY", None)

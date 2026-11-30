@@ -86,6 +86,7 @@ async def init_db() -> None:
             await conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_url VARCHAR(512);"))
             await conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS designation VARCHAR(128);"))
             await conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS must_change_password BOOLEAN DEFAULT FALSE;"))
+            await conn.execute(text("ALTER TABLE api_keys ADD COLUMN IF NOT EXISTS monthly_budget_usd DOUBLE PRECISION;"))
 
         # Validate Admin password policy according to environment
         active_admin_pass, is_generated = validate_admin_password_policy(

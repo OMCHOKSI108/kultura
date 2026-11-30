@@ -45,6 +45,7 @@ class ApiKeyModel(Base):
     key_prefix = Column(String(16), nullable=False)
     hashed_key = Column(String(255), nullable=False, index=True)
     is_active = Column(Boolean, default=True, nullable=False)
+    monthly_budget_usd = Column(Float, nullable=True)  # None or <= 0 means unlimited
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
     last_used_at = Column(DateTime, nullable=True)
 
