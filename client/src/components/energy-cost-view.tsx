@@ -45,11 +45,34 @@ interface ModelCostStat {
   currency: string;
 }
 
+interface EconomicsCurvePoint {
+  utilization_pct: number;
+  local_cost_per_1m: number;
+  cloud_cost_per_1m: number;
+}
+
+interface EconomicsData {
+  curve: EconomicsCurvePoint[];
+  break_even_utilization_pct: number | null;
+  fixed_hourly_cost_usd: number;
+  active_cost_per_1m_usd: number;
+  cloud_price_per_1m: number;
+  cloud_reference_model: string;
+  currency: string;
+  current_utilization_pct: number;
+  measured_cost_per_1m: number | null;
+  measured_tokens_per_sec: number;
+  total_tokens: number;
+  method: string;
+}
+
 export function EnergyCostView({ onClose }: { onClose: () => void }) {
   const [ledgerItems, setLedgerItems] = useState<LedgerItem[]>([]);
   const [overhead, setOverhead] = useState<OverheadPool | null>(null);
   const [modelStats, setModelStats] = useState<ModelCostStat[]>([]);
-  const [summary, setSummary] = useState<any>(null);
+  const [economics, setEconomics] = useState<EconomicsData | null>(null);
+  const [cloudPriceInput, setCloudPriceInput] = useState<string>("5.00");
+  const [summary, setSummary] = useState<Record<string, number> | null>(null);
   const [loading, setLoading] = useState(true);
   const [modelFilter, setModelFilter] = useState("");
   const [providerFilter, setProviderFilter] = useState("");
@@ -57,15 +80,21 @@ export function EnergyCostView({ onClose }: { onClose: () => void }) {
   const fetchData = useCallback(async () => {
     setLoading(true);
     try {
-      // 1. Fetch Ledger entries
       const params = new URLSearchParams();
       if (modelFilter) params.set("model", modelFilter);
       if (providerFilter) params.set("provider", providerFilter);
 
-      const [ledgerRes, overheadRes, modelsRes] = await Promise.all([
+      const parsedCloud = parseFloat(cloudPriceInput);
+      const econUrl =
+        !Number.isNaN(parsedCloud) && parsedCloud > 0
+          ? `/api/ledger/economics?cloud_price_per_1m=${parsedCloud}`
+          : "/api/ledger/economics";
+
+      const [ledgerRes, overheadRes, modelsRes, econRes] = await Promise.all([
         fetch(`/api/ledger?${params.toString()}`, { credentials: "include" }),
         fetch("/api/ledger/overhead", { credentials: "include" }),
         fetch("/api/ledger/models/cost-per-1m", { credentials: "include" }),
+        fetch(econUrl, { credentials: "include" }),
       ]);
 
       if (ledgerRes.ok) {
@@ -80,12 +109,15 @@ export function EnergyCostView({ onClose }: { onClose: () => void }) {
         const mData = await modelsRes.json();
         setModelStats(mData.models || []);
       }
+      if (econRes.ok) {
+        setEconomics(await econRes.json());
+      }
     } catch (err) {
       console.error("Failed loading energy ledger:", err);
     } finally {
       setLoading(false);
     }
-  }, [modelFilter, providerFilter]);
+  }, [modelFilter, providerFilter, cloudPriceInput]);
 
   useEffect(() => {
     fetchData();
@@ -182,6 +214,154 @@ export function EnergyCostView({ onClose }: { onClose: () => void }) {
             </p>
           </div>
         </div>
+
+        {/* Phase 2: Admin Economics — Cost per 1M Tokens vs. Utilization % */}
+        {economics && economics.curve.length > 0 && (() => {
+          const W = 680;
+          const H = 220;
+          const PAD_L = 54;
+          const PAD_R = 20;
+          const PAD_T = 20;
+          const PAD_B = 34;
+          const plotW = W - PAD_L - PAD_R;
+          const plotH = H - PAD_T - PAD_B;
+          const maxCost = Math.max(
+            economics.cloud_price_per_1m * 1.4,
+            ...economics.curve.map((p) => p.local_cost_per_1m)
+          );
+          const xForPct = (pct: number) => PAD_L + (Math.min(100, Math.max(0, pct)) / 100) * plotW;
+          const yForCost = (cost: number) =>
+            PAD_T + plotH - (Math.min(maxCost, Math.max(0, cost)) / maxCost) * plotH;
+
+          const polyPoints = economics.curve
+            .map((p) => `${xForPct(p.utilization_pct).toFixed(1)},${yForCost(p.local_cost_per_1m).toFixed(1)}`)
+            .join(" ");
+          const cloudY = yForCost(economics.cloud_price_per_1m);
+          const uStar = economics.break_even_utilization_pct;
+          const curPct = Math.max(5, economics.current_utilization_pct);
+          const curPoint =
+            economics.curve.reduce((prev, curr) =>
+              Math.abs(curr.utilization_pct - curPct) < Math.abs(prev.utilization_pct - curPct) ? curr : prev
+            ) || economics.curve[0];
+          const youX = xForPct(economics.current_utilization_pct);
+          const youY = yForCost(
+            economics.measured_cost_per_1m !== null ? economics.measured_cost_per_1m : curPoint.local_cost_per_1m
+          );
+
+          return (
+            <div className="p-5 rounded-xl bg-zinc-900/50 border border-zinc-800/80 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-sm font-semibold text-zinc-200 flex items-center gap-2">
+                    <Cpu className="w-4 h-4 text-pink-400" />
+                    Economics: Cost per 1M Tokens vs. Utilization %
+                  </h2>
+                  <p className="text-[11px] text-zinc-400 mt-0.5">
+                    Local GPU (${economics.fixed_hourly_cost_usd.toFixed(4)}/hr fixed + active electricity) vs.{" "}
+                    <span className="text-zinc-200">{economics.cloud_reference_model}</span>
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-2 text-xs">
+                  <label className="text-zinc-400">Cloud $/1M:</label>
+                  <input
+                    type="number"
+                    step="0.25"
+                    min="0.1"
+                    value={cloudPriceInput}
+                    onChange={(e) => setCloudPriceInput(e.target.value)}
+                    className="w-20 px-2 py-1 rounded-lg bg-zinc-950 border border-zinc-800 text-zinc-100 font-mono text-xs"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs font-mono">
+                <div className="p-2.5 rounded-lg bg-zinc-950/80 border border-zinc-800">
+                  <div className="text-zinc-500 text-[10px]">BREAK-EVEN u*</div>
+                  <div className="text-emerald-400 font-bold mt-0.5">
+                    {uStar !== null ? `${uStar}% util` : "Always cheaper"}
+                  </div>
+                </div>
+                <div className="p-2.5 rounded-lg bg-zinc-950/80 border border-zinc-800">
+                  <div className="text-zinc-500 text-[10px]">YOUR UTILIZATION</div>
+                  <div className="text-pink-400 font-bold mt-0.5">{economics.current_utilization_pct}%</div>
+                </div>
+                <div className="p-2.5 rounded-lg bg-zinc-950/80 border border-zinc-800">
+                  <div className="text-zinc-500 text-[10px]">MEASURED / 1M TOK</div>
+                  <div className="text-indigo-300 font-bold mt-0.5">
+                    {economics.measured_cost_per_1m !== null ? `$${economics.measured_cost_per_1m.toFixed(4)}` : "N/A"}
+                  </div>
+                </div>
+                <div className="p-2.5 rounded-lg bg-zinc-950/80 border border-zinc-800">
+                  <div className="text-zinc-500 text-[10px]">ACTIVE SPEED</div>
+                  <div className="text-zinc-200 font-bold mt-0.5">{economics.measured_tokens_per_sec} tok/s</div>
+                </div>
+              </div>
+
+              <div className="w-full overflow-x-auto">
+                <svg viewBox={`0 0 ${W} ${H}`} className="w-full max-w-3xl h-auto font-mono">
+                  {/* Axes */}
+                  <line x1={PAD_L} y1={PAD_T} x2={PAD_L} y2={H - PAD_B} stroke="#3f3f46" strokeWidth="1" />
+                  <line x1={PAD_L} y1={H - PAD_B} x2={W - PAD_R} y2={H - PAD_B} stroke="#3f3f46" strokeWidth="1" />
+
+                  {/* Y labels */}
+                  <text x={PAD_L - 6} y={PAD_T + 8} textAnchor="end" fill="#71717a" fontSize="10">
+                    ${maxCost.toFixed(2)}
+                  </text>
+                  <text x={PAD_L - 6} y={H - PAD_B} textAnchor="end" fill="#71717a" fontSize="10">
+                    $0.00
+                  </text>
+
+                  {/* Cloud reference dashed line */}
+                  <line
+                    x1={PAD_L}
+                    y1={cloudY}
+                    x2={W - PAD_R}
+                    y2={cloudY}
+                    stroke="#f59e0b"
+                    strokeWidth="1.5"
+                    strokeDasharray="6 4"
+                  />
+                  <text x={W - PAD_R - 4} y={cloudY - 6} textAnchor="end" fill="#fbbf24" fontSize="10">
+                    Cloud (${economics.cloud_price_per_1m.toFixed(2)}/1M)
+                  </text>
+
+                  {/* Break-even u* vertical marker */}
+                  {uStar !== null && (
+                    <>
+                      <line
+                        x1={xForPct(uStar)}
+                        y1={PAD_T}
+                        x2={xForPct(uStar)}
+                        y2={H - PAD_B}
+                        stroke="#10b981"
+                        strokeWidth="1.2"
+                        strokeDasharray="4 3"
+                      />
+                      <text x={xForPct(uStar) + 4} y={H - PAD_B + 14} fill="#34d399" fontSize="10">
+                        u* {uStar}%
+                      </text>
+                    </>
+                  )}
+
+                  {/* Local Cost Curve */}
+                  <polyline fill="none" stroke="#818cf8" strokeWidth="2.5" points={polyPoints} />
+
+                  {/* You Are Here Marker */}
+                  <circle cx={youX} cy={youY} r="5" fill="#ec4899" stroke="#ffffff" strokeWidth="1.5" />
+                  <text x={Math.min(W - 95, youX + 8)} y={Math.max(PAD_T + 12, youY - 6)} fill="#f472b6" fontSize="10">
+                    ● you are here ({economics.current_utilization_pct}%)
+                  </text>
+
+                  {/* X axis labels */}
+                  <text x={PAD_L} y={H - 8} fill="#71717a" fontSize="10">0%</text>
+                  <text x={xForPct(50)} y={H - 8} textAnchor="middle" fill="#71717a" fontSize="10">50% utilization</text>
+                  <text x={W - PAD_R} y={H - 8} textAnchor="end" fill="#71717a" fontSize="10">100%</text>
+                </svg>
+              </div>
+            </div>
+          );
+        })()}
 
         {/* Cost per 1M Tokens per Model */}
         {modelStats.length > 0 && (
