@@ -94,9 +94,10 @@ def test_economics_endpoint_rbac_admin_only():
 
 def test_api_key_monthly_budget_returns_429_when_exceeded():
     """Verify an API key with monthly_budget_usd exceeded returns HTTP 429 on /v1/chat/completions."""
+    from services.auth import generate_api_key
     uid = f"bgt_u_{uuid.uuid4().hex[:6]}"
     key_id = str(uuid.uuid4())
-    raw_key = f"kult_testbudget_{uuid.uuid4().hex[:16]}"
+    raw_key, key_prefix, hashed_key = generate_api_key()
 
     async def _run():
         async with async_session_factory() as session:
@@ -116,8 +117,8 @@ def test_api_key_monthly_budget_returns_429_when_exceeded():
                     id=key_id,
                     user_id=uid,
                     key_name="Budget Capped Key",
-                    key_prefix=raw_key[:10],
-                    hashed_key=hash_api_key(raw_key),
+                    key_prefix=key_prefix,
+                    hashed_key=hashed_key,
                     is_active=True,
                     monthly_budget_usd=0.01,
                 )

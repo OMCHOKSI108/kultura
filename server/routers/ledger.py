@@ -194,7 +194,8 @@ async def get_economics_analysis(
     total_tokens, total_duration_ms, total_cost, total_energy_j = (await db.execute(agg_stmt)).one()
 
     total_active_sec = float(total_duration_ms or 0.0) / 1000.0
-    overhead = joule_meter.get_overhead_pool()
+    overhead = joule_meter.get_overhead_pool_summary()
+    sample = joule_meter.read_power_sample()
     idle_sec = float(overhead.get("idle_hours", 0.0)) * 3600.0
     total_observed_sec = total_active_sec + idle_sec
 
@@ -205,7 +206,7 @@ async def get_economics_analysis(
     measured_active_w = (
         (float(total_energy_j) / total_active_sec) + joule_meter.idle_power_w
         if total_active_sec > 0 and total_energy_j > 0
-        else max(joule_meter.idle_power_w + 45.0, joule_meter.current_power_w)
+        else max(joule_meter.idle_power_w + 45.0, sample.power_w)
     )
     measured_cost_per_1m = (
         round((float(total_cost) / float(total_tokens)) * 1_000_000.0, 4) if total_tokens > 0 else None
@@ -230,5 +231,5 @@ async def get_economics_analysis(
         "measured_cost_per_1m": measured_cost_per_1m,
         "measured_tokens_per_sec": round(measured_tps, 2),
         "total_tokens": int(total_tokens or 0),
-        "method": joule_meter.current_method,
+        "method": sample.method,
     }
