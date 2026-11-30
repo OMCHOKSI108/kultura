@@ -241,7 +241,12 @@ docker compose up -d
 | :--- | :--- | :--- |
 | **Gateway** | [`omchoksi/kultura-gateway:latest`](https://hub.docker.com/r/omchoksi/kultura-gateway) | Core API, NVML Joule Meter & VRAM Orchestrator |
 | **Web UI** | [`omchoksi/kultura-frontend:latest`](https://hub.docker.com/r/omchoksi/kultura-frontend) | Next.js 16 Chat UI & Energy Cost Dashboard |
-| **Database** | `postgres:16-alpine` | Relational persistence for users, sessions, and usage ledger |
+| **Whisper STT** | [`omchoksi/kultura-whisper:latest`](https://hub.docker.com/r/omchoksi/kultura-whisper) | First-party Speech-to-Text (`faster-whisper`) |
+| **Kokoro TTS** | [`omchoksi/kultura-kokoro:latest`](https://hub.docker.com/r/omchoksi/kultura-kokoro) | First-party Text-to-Speech (`espeak-ng` + `ffmpeg`) |
+| **Embeddings** | [`omchoksi/kultura-embeddings:latest`](https://hub.docker.com/r/omchoksi/kultura-embeddings) | First-party ONNX Embeddings (`BAAI/bge-small-en-v1.5`) |
+| **Docling Parser** | [`omchoksi/kultura-docling:latest`](https://hub.docker.com/r/omchoksi/kultura-docling) | First-party PDF, DOCX, XLSX, HTML to Markdown parser |
+| **MCP Gateway** | [`omchoksi/kultura-mcp:latest`](https://hub.docker.com/r/omchoksi/kultura-mcp) | First-party Model Context Protocol tool gateway |
+| **Database** | `pgvector/pgvector:pg16` | Relational + vector persistence for users, sessions, RAG & ledger |
 | **Socket Proxy** | `tecnativa/docker-socket-proxy:latest` | Hardened, restricted Docker daemon proxy |
 
 ### Links & Documentation
@@ -250,22 +255,119 @@ docker compose up -d
 - **Issue Tracker & Feature Requests**: [{REPO_URL}/issues]({REPO_URL}/issues)
 """
 
+def _sidecar_readme(repo: str, title: str, subtitle: str, port: int, endpoints: str, env_vars: str, profile: str) -> str:
+    return f"""<p align="center">
+  <a href="{REPO_URL}"><img src="{LOGO_URL}" alt="Kultura Logo" width="340" /></a>
+</p>
+
+<h2 align="center">{title}</h2>
+
+<p align="center">
+  <strong>{subtitle}</strong>
+</p>
+
+<p align="center">
+  <a href="https://hub.docker.com/r/omchoksi/{repo}"><img src="https://img.shields.io/docker/pulls/omchoksi/{repo}?color=blue&logo=docker" alt="Docker Pulls"></a>
+  <a href="{REPO_URL}"><img src="https://img.shields.io/badge/License-Apache_2.0-blue.svg" alt="License"></a>
+  <a href="https://www.python.org"><img src="https://img.shields.io/badge/Python-3.11-3776AB?logo=python&logoColor=white" alt="Python"></a>
+  <a href="https://fastapi.tiangolo.com"><img src="https://img.shields.io/badge/FastAPI-0.115-009688?logo=fastapi&logoColor=white" alt="FastAPI"></a>
+</p>
+
+---
+
+### Overview
+
+`omchoksi/{repo}` is a first-party, non-root (`kultura:10001`) microservice in the **Kultura Self-Hosted AI Stack** (`docker-services/`). It includes a built-in `HEALTHCHECK` and standardized OCI image labels.
+
+### Endpoints (Port `{port}`)
+
+{endpoints}
+
+### Environment Variables
+
+{env_vars}
+
+### Quick Start with Kultura Compose
+
+```bash
+docker compose --profile {profile} up -d
+```
+
+Or run standalone:
+
+```bash
+docker run -d --name {repo} -p {port}:{port} omchoksi/{repo}:latest
+```
+
+### Links & Documentation
+- **GitHub Repository**: [{REPO_URL}]({REPO_URL})
+- **Issue Tracker**: [{REPO_URL}/issues]({REPO_URL}/issues)
+"""
+
+WHISPER_DESC = "First-party OpenAI-compatible Speech-to-Text server (faster-whisper) for Kultura AI"
+WHISPER_README = _sidecar_readme(
+    repo="kultura-whisper",
+    title="Kultura Whisper STT",
+    subtitle="First-party OpenAI-compatible Speech-to-Text microservice powered by faster-whisper (CTranslate2).",
+    port=9000,
+    endpoints="- `GET /health` — Health probe\n- `POST /v1/audio/transcriptions` — Transcribe uploaded audio (`webm`, `wav`, `mp3`, `m4a`) to text",
+    env_vars="- `WHISPER_MODEL` (default: `base`)\n- `WHISPER_DEVICE` (default: `auto`)\n- `WHISPER_COMPUTE_TYPE` (default: `int8`)\n- `WHISPER_CACHE_DIR` (default: `/var/lib/whisper`)",
+    profile="voice",
+)
+
+KOKORO_DESC = "First-party OpenAI-compatible Text-to-Speech server for Kultura AI"
+KOKORO_README = _sidecar_readme(
+    repo="kultura-kokoro",
+    title="Kultura Speech TTS",
+    subtitle="First-party OpenAI-compatible Text-to-Speech microservice for Kultura AI.",
+    port=8880,
+    endpoints="- `GET /health` — Health probe\n- `POST /v1/audio/speech` — Synthesize text to `mp3`, `wav`, or `ogg` audio with speed control",
+    env_vars="- Runs 100% offline with zero external model downloads required.",
+    profile="voice",
+)
+
+EMBEDDINGS_DESC = "First-party OpenAI-compatible ONNX embeddings server (BAAI/bge-small-en-v1.5) for Kultura RAG"
+EMBEDDINGS_README = _sidecar_readme(
+    repo="kultura-embeddings",
+    title="Kultura ONNX Embeddings",
+    subtitle="First-party OpenAI-compatible vector embeddings microservice powered by FastEmbed + ONNX Runtime.",
+    port=8000,
+    endpoints="- `GET /health` — Health probe\n- `POST /v1/embeddings` — Generate dense embeddings for single strings or batches",
+    env_vars="- `EMBEDDING_MODEL` (default: `BAAI/bge-small-en-v1.5`)\n- `FASTEMBED_CACHE_PATH` (default: `/var/lib/embeddings`)",
+    profile="rag",
+)
+
+DOCLING_DESC = "First-party PDF, DOCX, XLSX & HTML to Markdown document parser for Kultura RAG"
+DOCLING_README = _sidecar_readme(
+    repo="kultura-docling",
+    title="Kultura Document Parser",
+    subtitle="First-party lightweight document-to-Markdown conversion microservice for Kultura RAG.",
+    port=5001,
+    endpoints="- `GET /health` — Health probe\n- `POST /v1alpha/convert/file` — Convert `.pdf`, `.docx`, `.xlsx`, `.html`, `.md`, `.txt` files into structured Markdown",
+    env_vars="- Stateless and air-gap friendly; no external API calls.",
+    profile="rag",
+)
+
+MCP_DESC = "First-party Model Context Protocol (MCP) JSON-RPC 2.0 tool gateway for Kultura AI"
+MCP_README = _sidecar_readme(
+    repo="kultura-mcp",
+    title="Kultura MCP Tool Gateway",
+    subtitle="First-party Model Context Protocol (MCP) server exposing sandboxed workspace, math, time, and fetch tools.",
+    port=3000,
+    endpoints="- `GET /health` — Health probe\n- `GET /tools` — Discover available MCP tools\n- `POST /mcp` — JSON-RPC 2.0 `tools/list` and `tools/call`",
+    env_vars="- `MCP_WORKSPACE_DIR` (default: `/workspace`)\n- Outbound `web_fetch` tool is automatically blocked by Kultura Gateway when `KULTURA_OFFLINE=true`.",
+    profile="mcp",
+)
+
 REPOS = [
-    {
-        "name": "kultura-gateway",
-        "desc": GATEWAY_DESC,
-        "readme": GATEWAY_README
-    },
-    {
-        "name": "kultura-frontend",
-        "desc": FRONTEND_DESC,
-        "readme": FRONTEND_README
-    },
-    {
-        "name": "kultura",
-        "desc": KULTURA_DESC,
-        "readme": KULTURA_README
-    }
+    {"name": "kultura-gateway", "desc": GATEWAY_DESC, "readme": GATEWAY_README},
+    {"name": "kultura-frontend", "desc": FRONTEND_DESC, "readme": FRONTEND_README},
+    {"name": "kultura", "desc": KULTURA_DESC, "readme": KULTURA_README},
+    {"name": "kultura-whisper", "desc": WHISPER_DESC, "readme": WHISPER_README},
+    {"name": "kultura-kokoro", "desc": KOKORO_DESC, "readme": KOKORO_README},
+    {"name": "kultura-embeddings", "desc": EMBEDDINGS_DESC, "readme": EMBEDDINGS_README},
+    {"name": "kultura-docling", "desc": DOCLING_DESC, "readme": DOCLING_README},
+    {"name": "kultura-mcp", "desc": MCP_DESC, "readme": MCP_README},
 ]
 
 def main():
