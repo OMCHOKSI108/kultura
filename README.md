@@ -5,6 +5,7 @@
 <p align="center">
   <a href="https://hub.docker.com/r/omchoksi/kultura"><img src="https://img.shields.io/docker/pulls/omchoksi/kultura?color=blue&logo=docker" alt="Docker Pulls"></a>
   <a href="https://hub.docker.com/r/omchoksi/kultura"><img src="https://img.shields.io/docker/image-size/omchoksi/kultura/latest" alt="Image Size"></a>
+  <a href="https://www.kaggle.com/code/omchoksi04/kultura"><img src="https://img.shields.io/badge/Kaggle-Showcase-blue?logo=kaggle&logoColor=white" alt="Kaggle Showcase"></a>
   <a href="https://nextjs.org"><img src="https://img.shields.io/badge/Next.js-16-000000?logo=nextdotjs&logoColor=white" alt="Next.js"></a>
   <a href="https://react.dev"><img src="https://img.shields.io/badge/React-19-149ECA?logo=react&logoColor=white" alt="React"></a>
   <a href="https://fastapi.tiangolo.com"><img src="https://img.shields.io/badge/FastAPI-0.115-009688?logo=fastapi&logoColor=white" alt="FastAPI"></a>
@@ -215,6 +216,38 @@ Interactive OpenAPI / Swagger documentation is accessible at:
 
 ---
 
-## 📄 License
+## Showcase & Notebooks
+
+Explore Kultura through interactive notebooks and live demos:
+
+<p align="center">
+  <a href="https://www.kaggle.com/code/omchoksi04/kultura"><img src="https://img.shields.io/badge/Kaggle-Kultura_Showcase-blue?logo=kaggle&logoColor=white" alt="Kaggle Notebook"></a>
+  <a href="https://colab.research.google.com/"><img src="https://img.shields.io/badge/Colab-Open_in_Colab-orange?logo=googlecolab&logoColor=white" alt="Open in Colab"></a>
+</p>
+
+### Kaggle Showcase
+**[Kultura AI Inference Showcase on Kaggle](https://www.kaggle.com/code/omchoksi04/kultura)**
+
+A comprehensive Jupyter notebook demonstrating all Kultura features:
+- Multi-provider inference (Ollama, llama.cpp, KoboldCpp)
+- Zero-Waste VRAM management
+- Real-time observability & metrics
+- Multimodal vision capabilities
+- Voice (STT/TTS) integration
+- RAG & document processing
+- Web search & grounded chat
+- Economics & cost analysis
+- API integration examples
+
+Perfect for learning, testing, and showcasing Kultura's capabilities in an interactive environment.
+
+### Try it Yourself
+1. **On Kaggle**: Click the badge above to open the notebook directly
+2. **On Colab**: Use the "Open in Colab" badge and update the `SERVER_URL`
+3. **Locally**: Run the notebook with your local Kultura instance
+
+---
+
+## License
 
 Distributed under the Apache 2.0 License.
